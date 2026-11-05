@@ -51,17 +51,22 @@ Every on-chain step in Settle has been deployed, executed, and verified on NEAR 
 | Role / Operation | Account / Transaction | Live Explorer Link |
 |---|---|---|
 | **Settle Contract** | `settle-contract.testnet` | [View Contract on Explorer](https://testnet.nearblocks.io/address/settle-contract.testnet) |
-| **Contract Deployment** | Tx `EPs5mvkeEd3mgPmG1exv...` | [View Deploy Tx](https://testnet.nearblocks.io/txns/EPs5mvkeEd3mgPmG1exvRbSkLsD5jSegqQkQBn8v6t9K) |
+| **Contract Deployment (v1 Initial)** | Tx `EPs5mvkeEd3mgPmG1exv...` | [View Deploy Tx](https://testnet.nearblocks.io/txns/EPs5mvkeEd3mgPmG1exvRbSkLsD5jSegqQkQBn8v6t9K) |
 | **Contract Initialization** | Tx `91Fr9eiAffP5YW9te83t...` | [View Init Tx](https://testnet.nearblocks.io/txns/91Fr9eiAffP5YW9te83t4PakKASbAN3NuqKpsRyMFU25) |
+| **Contract Upgrade (v2 Receipt Binding)** | Tx `BhiXBubvUzv6Nmwu63CS...` | [View v2 Upgrade Deploy Tx](https://testnet.nearblocks.io/txns/BhiXBubvUzv6Nmwu63CS3p1FLKdC5AWVJQ3YjVq2NKKF) |
+| **Contract State Migration** | Tx `A2opaqCcUiuHaADpqko4...` | [View Migration Tx](https://testnet.nearblocks.io/txns/A2opaqCcUiuHaADpqko4KVFuzEFMrcssnRCG8rXRQsMP) |
 | **tUSDC Token Contract** | `tusdc.settle-relayer.testnet` | [View Token Contract](https://testnet.nearblocks.io/address/tusdc.settle-relayer.testnet) |
 | **Token Deployment & Init** | Tx `H93ha8Vm6ezkegn4tpGm...` | [View Token Deploy Tx](https://testnet.nearblocks.io/txns/H93ha8Vm6ezkegn4tpGmWyKi6cWKWawJoCAxyRGsioVB) |
 | **Gas Relayer Account (Key 1)** | `settle-relayer.testnet` | [View Relayer Account](https://testnet.nearblocks.io/address/settle-relayer.testnet) |
 | **Settlement Oracle (Key 2)** | `settle-oracle.testnet` | [View Oracle Account](https://testnet.nearblocks.io/address/settle-oracle.testnet) |
+| **Dedicated Bridge Account** | `bridge.settle-relayer.testnet` | [View Bridge Account](https://testnet.nearblocks.io/address/bridge.settle-relayer.testnet) |
+| **Bridge Account Creation & Fund** | Tx `9BAfAQ5DX8mBu4nGo5rc...` | [View Bridge Create Tx](https://testnet.nearblocks.io/txns/9BAfAQ5DX8mBu4nGo5rcHuupgC4zgQnHLVUn48Qqrzzt) |
 | **Freelancer Account** | `settle-freelancer.testnet` | [View Freelancer Account](https://testnet.nearblocks.io/address/settle-freelancer.testnet) |
 | **Storage Sponsorship** | Tx `A8DKmNF9MLouGoKyZDRu...` | [View Storage Deposit Tx](https://testnet.nearblocks.io/txns/A8DKmNF9MLouGoKyZDRuYwwEYrrJsc9Jw4VHo8sr9RxN) |
 | **Real Token Transfer (Exact $150.00)** | Tx `4t4oyy2BwRbsMYbYfXso...` | [View ft_transfer Tx](https://testnet.nearblocks.io/txns/4t4oyy2BwRbsMYbYfXso8PZRTcxH1hjzq7jf5y1XaKE2) |
 | **NEP-366 Invoice Recording** | Tx `7h6M1H878RMrupQGiast...` | [View record_invoice Tx](https://testnet.nearblocks.io/txns/7h6M1H878RMrupQGiastvL8d6brN6brUxrJhQbwBiKXk) |
 | **Oracle Settlement Attestation** | Tx `8xbjf3cmNuLJaWrSNkSy...` | [View settle_invoice Tx](https://testnet.nearblocks.io/txns/8xbjf3cmNuLJaWrSNkSyhTqpYchTThotHfGVakfHgALy) |
+| **Duplicate Receipt Rejected On-Chain** | Tx `6SpCLgNDGc7R48QyH3q7...` | [View Settle 1 Tx (Settle 2 Trapped)](https://testnet.nearblocks.io/txns/6SpCLgNDGc7R48QyH3q7btgQAXRSMtwEf3ga2skyyEFb) |
 
 ### 4.3 Key Separation & NEP-366 Signing Lifecycle
 Signing responsibilities and keys are strictly segregated:
@@ -78,8 +83,12 @@ Signing responsibilities and keys are strictly segregated:
    - When 1Click signals payment, the backend **verifies the USDC receipt on NEAR via RPC** before attestation.
    - The oracle then executes `settle_invoice` on the Settle contract, storing the **NEAR receipt hash**, **1Click correlation ID**, **deposit address**, and **payer chain tx hash**.
    - **On-chain Guarantee**: Payment status is **oracle-attested** with immutable cross-chain receipt links.
+4. **Key 3: Dedicated Bridge Simulator Account (`bridge.settle-relayer.testnet`)**:
+   - Dedicated separate subaccount with its own keypair, funded with NEAR and tUSDC.
+   - Strictly isolated from the gas relayer (`settle-relayer.testnet`), the settlement oracle (`settle-oracle.testnet`), and the tUSDC contract owner.
+   - When simulating the receipt of cross-chain swaps, transfers originate strictly from `bridge.settle-relayer.testnet`, verified on-chain via RPC.
 
-### 4.3 Storage Deposit Sponsorship: Explicit Narrow Exception
+### 4.4 Storage Deposit Sponsorship: Explicit Narrow Exception
 Receiving NEP-141 USDC on NEAR requires registering the account with the token contract and attaching a storage deposit (~0.00125 NEAR / 1.25 mNEAR). 
 
 Under `near-relayer-safety`, relayers must reject attached deposits. To safely sponsor onboarding for new freelancers without creating an exploitable relayer drain, Settle implements an **explicit narrow exception**:
@@ -156,6 +165,7 @@ How Settle sustains itself post-hackathon:
 ## 8. Honest Limitations
 
 - **1Click Testnet**: Cross-chain swaps on NEAR Intents are mainnet-only; all cross-chain deposits on testnet are simulated.
+- **Bridge Simulator Account**: In production mainnet, 1Click market makers deliver native USDC directly to the contractor. In testnet demonstration mode, simulated deposits are funded by a dedicated testnet account (`bridge.settle-relayer.testnet`), isolated from the relayer and oracle accounts.
 - **tUSDC Testnet Token & Minting Permissions**: `tusdc.settle-relayer.testnet` ("tUSDC", 6 decimals) is strictly a test token deployed on NEAR testnet for this hackathon demo; it has no real monetary value. Only the contract owner account (`settle-relayer.testnet`) has permission to call `mint()`. The bridge simulator uses this test token to transfer the exact invoice face value in tUSDC cents on testnet, verified via on-chain RPC lookup. No label claims mainnet USDC.
 - **Key Custody in Demo**: In the current testnet demonstration environment, the server assists in signing the freelancer's NEP-366 delegate action for evaluation convenience. In production mode, the freelancer's browser holds the function-call access key directly in client storage, ensuring the server never holds contractor keys.
 - **Relayer Gas Budget**: Daily gas cap (500 Tgas) protects the relayer account from balance exhaustion.
@@ -212,7 +222,7 @@ How Settle sustains itself post-hackathon:
    ```bash
    npm test
    ```
-   Expected output: `All relayer safety and reconciliation tests passed.` (27/27 tests pass across 7 suites).
+   Expected output: `All relayer safety and reconciliation tests passed.` (28/28 tests pass across 7 suites).
 
 3. **Live NEAR Testnet Execution (Optional: `MODE=testnet`)**:
    To connect to live NEAR testnet contracts and verify real transactions:

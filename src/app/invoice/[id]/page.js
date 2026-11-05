@@ -167,6 +167,7 @@ export default function InvoiceDetailsPage({ params }) {
   }
 
   const isPaid = invoice.status === "PAID";
+  const isRealNear = isPaid && invoice.near_tx_hash && !invoice.near_tx_hash.startsWith("sim_");
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -284,7 +285,9 @@ export default function InvoiceDetailsPage({ params }) {
               <div
                 className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
                   isPaid
-                    ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                    ? isRealNear
+                      ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                      : "bg-amber-500/20 border-amber-500/40 text-amber-400"
                     : "bg-white/[0.04] border-white/10 text-zinc-400"
                 }`}
               >
@@ -294,7 +297,9 @@ export default function InvoiceDetailsPage({ params }) {
                 <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
                   3. RPC Token Check
                 </p>
-                <span className="text-[10px] text-emerald-400/80">REAL (NEAR Testnet)</span>
+                <span className={`text-[10px] ${isRealNear ? "text-emerald-400/80" : "text-amber-400/80"}`}>
+                  {isRealNear ? "REAL (NEAR Testnet)" : "SIMULATED (offline mode)"}
+                </span>
               </div>
             </div>
 
@@ -303,7 +308,9 @@ export default function InvoiceDetailsPage({ params }) {
               <div
                 className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
                   isPaid
-                    ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                    ? isRealNear
+                      ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                      : "bg-amber-500/20 border-amber-500/40 text-amber-400"
                     : "bg-white/[0.04] border-white/10 text-zinc-400"
                 }`}
               >
@@ -313,7 +320,9 @@ export default function InvoiceDetailsPage({ params }) {
                 <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
                   4. Oracle Settle
                 </p>
-                <span className="text-[10px] text-emerald-400/80">REAL (On-Chain Tx)</span>
+                <span className={`text-[10px] ${isRealNear ? "text-emerald-400/80" : "text-amber-400/80"}`}>
+                  {isRealNear ? "REAL (On-Chain Tx)" : "SIMULATED (offline mode)"}
+                </span>
               </div>
             </div>
           </div>
@@ -647,15 +656,24 @@ export default function InvoiceDetailsPage({ params }) {
                       <td className="px-5 py-3 text-zinc-400 font-medium">NEAR Settlement Tx Hash</td>
                       <td className="px-5 py-3 font-mono text-zinc-200">
                         {invoice.near_tx_hash ? (
-                          <a
-                            href={`https://testnet.nearblocks.io/txns/${invoice.near_tx_hash}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-emerald-400 hover:underline inline-flex items-center gap-1"
-                          >
-                            <span>{invoice.near_tx_hash}</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
+                          isRealNear ? (
+                            <a
+                              href={`https://testnet.nearblocks.io/txns/${invoice.near_tx_hash}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-emerald-400 hover:underline inline-flex items-center gap-1"
+                            >
+                              <span>{invoice.near_tx_hash}</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          ) : (
+                            <span className="text-amber-300 inline-flex items-center gap-2">
+                              <span>{invoice.near_tx_hash}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 font-sans font-medium">
+                                SIMULATED (offline mode)
+                              </span>
+                            </span>
+                          )
                         ) : (
                           <span className="text-zinc-500">Pending settlement</span>
                         )}
@@ -665,7 +683,7 @@ export default function InvoiceDetailsPage({ params }) {
                       <td className="px-5 py-3 text-zinc-400 font-medium">Cross-Chain Leg</td>
                       <td className="px-5 py-3 text-zinc-200">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                          SIMULATED (No 1Click testnet market makers)
+                          {isRealNear ? "SIMULATED (No 1Click testnet market makers)" : "SIMULATED (offline mode)"}
                         </span>
                       </td>
                     </tr>

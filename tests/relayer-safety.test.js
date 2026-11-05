@@ -315,8 +315,11 @@ describe("Settle Backend & Relayer Safety Tests", () => {
       assert.equal(res2.invoice.status, "PAID");
     });
 
-    test("exports accountant CSV with standard bookkeeper columns", () => {
-      const invoice = createInvoice({
+    test("exports accountant CSV in offline mode with SIMULATED labels and ZERO 'REAL' occurrences", () => {
+      const db = getDb(":memory:");
+      CONFIG.mode = "offline";
+
+      const inv = createInvoice({
         freelancerId: "david.testnet",
         clientName: "Alpha Capital",
         description: "Smart Contract Audit",
@@ -325,12 +328,49 @@ describe("Settle Backend & Relayer Safety Tests", () => {
         db
       });
 
+      // Settle invoice in offline mode (simulated hash)
+      db.prepare(`
+        UPDATE invoices
+        SET status = 'PAID', near_tx_hash = 'sim_oracle_tx_abc123', settled_at = ?
+        WHERE id = ?
+      `).run(Date.now(), inv.id);
+
       const csv = exportAccountantCsv("david.testnet", db);
       assert.ok(csv.includes("Invoice ID,Date Created,Due Date,Client Name,Description,Amount (USD),Status,Settlement Asset,Payer Chain,NEAR Tx Hash,Settled Date,Cross-chain leg,NEAR Settlement leg"));
       assert.ok(csv.includes("Alpha Capital"));
       assert.ok(csv.includes("1200.00"));
-      assert.ok(csv.includes("SIMULATED (No 1Click testnet)"));
-      assert.ok(csv.includes("REAL (NEAR Testnet)"));
+      assert.ok(csv.includes("OFFLINE MODE"), "Header disclaimer must indicate OFFLINE MODE");
+      assert.ok(csv.includes("SIMULATED (offline mode)"), "Settlement leg must be labeled SIMULATED (offline mode)");
+      assert.ok(!csv.includes("REAL"), "Offline run must NOT emit 'REAL' anywhere in the ledger");
+    });
+
+    test("exports accountant CSV in testnet mode with REAL label ONLY for verified NEAR tx", () => {
+      const db = getDb(":memory:");
+      CONFIG.mode = "testnet";
+
+      try {
+        const inv = createInvoice({
+          freelancerId: "david.testnet",
+          clientName: "Beta Labs",
+          description: "Integration Consulting",
+          amountUsd: 150.0,
+          dueDate: "2026-12-01",
+          db
+        });
+
+        // Settle invoice with a REAL on-chain hash
+        db.prepare(`
+          UPDATE invoices
+          SET status = 'PAID', near_tx_hash = '8xbjf3cmNuLJaWrSNkSyhTqpYchTThotHfGVakfHgALy', settled_at = ?
+          WHERE id = ?
+        `).run(Date.now(), inv.id);
+
+        const csv = exportAccountantCsv("david.testnet", db);
+        assert.ok(csv.includes("REAL (NEAR Testnet)"), "Must emit REAL for verified NEAR testnet transaction");
+        assert.ok(csv.includes("SIMULATED (No 1Click testnet)"), "Cross-chain deposit leg remains labeled SIMULATED");
+      } finally {
+        CONFIG.mode = "offline";
+      }
     });
 
     describe("RPC Token Transfer Transaction Verification", () => {
@@ -342,7 +382,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
         methodName = "ft_transfer",
         recipient = "settle-freelancer.testnet",
         amount = "150000000", // 150.00 tUSDC
-        sender = "settle-relayer.testnet",
+        sender = CONFIG.bridgeSimulatorAccountId || "bridge.settle-relayer.testnet",
         memo = "inv_test_001",
         blockTimestampMs = 1793867143591
       }) => {
@@ -394,14 +434,14 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           recipient: "settle-freelancer.testnet",
           amount: "150000000",
           memo: "inv_test_001",
-          sender: "settle-relayer.testnet",
+          sender: CONFIG.bridgeSimulatorAccountId,
           blockTimestampMs: 1793867143591
         });
 
         try {
           const res = await verifyNearTokenTransferTx({
             txHash: "real_valid_tx_hash",
-            expectedSender: "settle-relayer.testnet",
+            expectedSender: CONFIG.bridgeSimulatorAccountId,
             expectedReceiver: "settle-freelancer.testnet",
             expectedAmountCents: 15000,
             expectedInvoiceId: "inv_test_001",
@@ -432,7 +472,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "failed_tx_hash",
-              expectedSender: "settle-relayer.testnet",
+              expectedSender: CONFIG.bridgeSimulatorAccountId,
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000,
               expectedTokenContract: "tusdc.settle-relayer.testnet"
@@ -457,7 +497,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "wrong_recipient_tx",
-              expectedSender: "settle-relayer.testnet",
+              expectedSender: CONFIG.bridgeSimulatorAccountId,
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000,
               expectedTokenContract: "tusdc.settle-relayer.testnet"
@@ -482,7 +522,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "underpaid_tx_hash",
-              expectedSender: "settle-relayer.testnet",
+              expectedSender: CONFIG.bridgeSimulatorAccountId,
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000, // Expected $150.00
               expectedTokenContract: "tusdc.settle-relayer.testnet"
@@ -508,7 +548,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "memo_mismatch_tx_hash",
-              expectedSender: "settle-relayer.testnet",
+              expectedSender: CONFIG.bridgeSimulatorAccountId,
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000,
               expectedInvoiceId: "inv_legit_123",
@@ -535,12 +575,12 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "wrong_sender_tx_hash",
-              expectedSender: "settle-relayer.testnet",
+              expectedSender: CONFIG.bridgeSimulatorAccountId,
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000,
               expectedTokenContract: "tusdc.settle-relayer.testnet"
             }),
-            /RECEIPT_VERIFICATION_FAILED: Sender mismatch. Expected 'settle-relayer.testnet', got 'rogue-sender.testnet'/
+            new RegExp(`RECEIPT_VERIFICATION_FAILED: Sender mismatch. Expected '${CONFIG.bridgeSimulatorAccountId}', got 'rogue-sender.testnet'`)
           );
         } finally {
           globalThis.fetch = originalFetch;
@@ -548,29 +588,57 @@ describe("Settle Backend & Relayer Safety Tests", () => {
         }
       });
 
-      test("REJECTS when transfer block timestamp is earlier than invoice creation timestamp", async () => {
+      test("ALLOWS transfer slightly earlier than invoice within 60s tolerance, but REJECTS beyond tolerance", async () => {
         CONFIG.mode = "testnet";
         const invoiceCreatedAt = 1793867143591;
-        const olderBlockTimestamp = invoiceCreatedAt - 3600000; // 1 hour earlier
 
+        // 1. Within 60s tolerance (e.g. 20 seconds earlier due to clock skew) -> ALLOWS
         globalThis.fetch = createMockRpcResponse({
           status: { SuccessValue: "" },
           recipient: "settle-freelancer.testnet",
           amount: "150000000",
-          blockTimestampMs: olderBlockTimestamp
+          memo: "inv_test_tolerance",
+          blockTimestampMs: invoiceCreatedAt - 20000 // 20s earlier
+        });
+
+        try {
+          const res = await verifyNearTokenTransferTx({
+            txHash: "clock_skew_tolerated_tx",
+            expectedSender: CONFIG.bridgeSimulatorAccountId,
+            expectedReceiver: "settle-freelancer.testnet",
+            expectedAmountCents: 15000,
+            expectedInvoiceId: "inv_test_tolerance",
+            minTimestampMs: invoiceCreatedAt,
+            expectedTokenContract: "tusdc.settle-relayer.testnet"
+          });
+          assert.equal(res.verified, true);
+        } finally {
+          globalThis.fetch = originalFetch;
+          CONFIG.mode = "offline";
+        }
+
+        // 2. Beyond 60s tolerance (e.g. 10 minutes earlier) -> REJECTS
+        CONFIG.mode = "testnet";
+        globalThis.fetch = createMockRpcResponse({
+          status: { SuccessValue: "" },
+          recipient: "settle-freelancer.testnet",
+          amount: "150000000",
+          memo: "inv_test_tolerance",
+          blockTimestampMs: invoiceCreatedAt - 600000 // 10 minutes earlier
         });
 
         try {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "old_block_tx_hash",
-              expectedSender: "settle-relayer.testnet",
+              expectedSender: CONFIG.bridgeSimulatorAccountId,
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000,
+              expectedInvoiceId: "inv_test_tolerance",
               minTimestampMs: invoiceCreatedAt,
               expectedTokenContract: "tusdc.settle-relayer.testnet"
             }),
-            /RECEIPT_VERIFICATION_FAILED: Transfer block timestamp .* is earlier than invoice creation timestamp/
+            /RECEIPT_VERIFICATION_FAILED: Transfer block timestamp .* is earlier than invoice creation timestamp .* with 60s tolerance/
           );
         } finally {
           globalThis.fetch = originalFetch;

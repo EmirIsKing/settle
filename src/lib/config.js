@@ -33,8 +33,8 @@ export const CONFIG = {
   freelancerPrivateKey: process.env.FREELANCER_PRIVATE_KEY || "",
 
   // Bridge simulator account (funds testnet NEP-141 token transfer to simulate bridge deposit)
-  bridgeSimulatorAccountId: process.env.BRIDGE_SIMULATOR_ACCOUNT_ID || process.env.RELAYER_ACCOUNT_ID || "settle-relayer.testnet",
-  bridgeSimulatorPrivateKey: process.env.BRIDGE_SIMULATOR_PRIVATE_KEY || process.env.RELAYER_PRIVATE_KEY || "",
+  bridgeSimulatorAccountId: process.env.BRIDGE_SIMULATOR_ACCOUNT_ID || "bridge.settle-relayer.testnet",
+  bridgeSimulatorPrivateKey: process.env.BRIDGE_SIMULATOR_PRIVATE_KEY || "",
   
   // 1Click API config
   oneClickApiUrl: process.env.ONECLICK_API_URL || "https://1click.chaindefuser.com/v0",

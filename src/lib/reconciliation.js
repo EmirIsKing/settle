@@ -237,8 +237,10 @@ export async function verifyNearTokenTransferTx({
       }
     }
 
-    if (txTimestampMs !== null && txTimestampMs < minTimestampMs) {
-      throw new Error(`RECEIPT_VERIFICATION_FAILED: Transfer block timestamp (${new Date(txTimestampMs).toISOString()}) is earlier than invoice creation timestamp (${new Date(minTimestampMs).toISOString()})`);
+    // Add a 60-second tolerance for clock skew between application server and NEAR block producers
+    const TOLERANCE_MS = 60 * 1000;
+    if (txTimestampMs !== null && txTimestampMs < (minTimestampMs - TOLERANCE_MS)) {
+      throw new Error(`RECEIPT_VERIFICATION_FAILED: Transfer block timestamp (${new Date(txTimestampMs).toISOString()}) is earlier than invoice creation timestamp (${new Date(minTimestampMs).toISOString()}) with 60s tolerance`);
     }
   }
 

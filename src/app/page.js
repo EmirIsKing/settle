@@ -292,20 +292,27 @@ export default function FreelancerDashboard() {
                     <td className="px-5 py-4">
                       {inv.status === "PAID" ? (
                         <div className="flex flex-col gap-1 text-[11px]">
-                          <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            REAL (NEAR Testnet)
-                          </span>
-                          {inv.near_tx_hash && !inv.near_tx_hash.startsWith("sim_") && (
-                            <a
-                              href={`https://testnet.nearblocks.io/txns/${inv.near_tx_hash}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-zinc-500 hover:text-zinc-300 inline-flex items-center gap-1 font-mono text-[10px]"
-                            >
-                              <span>{inv.near_tx_hash.substring(0, 10)}...</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
+                          {inv.near_tx_hash && !inv.near_tx_hash.startsWith("sim_") ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                REAL (NEAR Testnet)
+                              </span>
+                              <a
+                                href={`https://testnet.nearblocks.io/txns/${inv.near_tx_hash}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-zinc-500 hover:text-zinc-300 inline-flex items-center gap-1 font-mono text-[10px]"
+                              >
+                                <span>{inv.near_tx_hash.substring(0, 10)}...</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                              SIMULATED (offline mode)
+                            </span>
                           )}
                         </div>
                       ) : (

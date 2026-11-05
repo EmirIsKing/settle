@@ -120,10 +120,9 @@ impl SettleContract {
 
         // Receipt uniqueness: Ensure this receipt hash has not been bound to another invoice
         if let Some(existing_invoice_id) = self.used_receipts.get(&near_receipt_hash) {
-            assert!(
-                existing_invoice_id == &id,
-                "Receipt hash has already been used by another invoice"
-            );
+            if existing_invoice_id != &id {
+                env::panic_str("Receipt hash has already been used by another invoice");
+            }
         }
 
         invoice.is_paid = true;

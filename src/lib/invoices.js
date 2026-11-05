@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "./db.js";
+import { CONFIG } from "./config.js";
 
 export function createInvoice({
   id = null,
@@ -70,7 +71,12 @@ export function updateInvoiceDepositInfo(id, { depositAddress, correlationId, pa
 
 export function exportAccountantCsv(freelancerId, db = null) {
   const invoices = listInvoices(freelancerId, db);
-  const disclaimer = "# Settle Audit Ledger: deposit_address and payer_chain_tx represent simulated cross-chain leg in testnet mode. NEAR Tx Hash and Receipt Hash are real NEAR testnet transactions.\n";
+  const isOffline = CONFIG.mode !== "testnet";
+
+  const disclaimer = isOffline
+    ? "# Settle Audit Ledger: OFFLINE MODE. All cross-chain and NEAR settlement transactions are simulated for testing.\n"
+    : "# Settle Audit Ledger: deposit_address and payer_chain_tx represent simulated cross-chain leg in testnet mode. NEAR Tx Hash and Receipt Hash are real NEAR testnet transactions.\n";
+
   const headers = [
     "Invoice ID",
     "Date Created",
@@ -96,21 +102,27 @@ export function exportAccountantCsv(freelancerId, db = null) {
     return str;
   };
 
-  const rows = invoices.map(inv => [
-    inv.id,
-    new Date(inv.created_at).toISOString().split("T")[0],
-    inv.due_date,
-    inv.client_name,
-    inv.description,
-    inv.amount_usd.toFixed(2),
-    inv.status,
-    "tUSDC (NEAR)",
-    inv.payer_chain || "N/A",
-    inv.near_tx_hash || "N/A",
-    inv.settled_at ? new Date(inv.settled_at).toISOString().split("T")[0] : "N/A",
-    "SIMULATED (No 1Click testnet)",
-    "REAL (NEAR Testnet)"
-  ]);
+  const rows = invoices.map(inv => {
+    const isRealNear = !isOffline && inv.near_tx_hash && !inv.near_tx_hash.startsWith("sim_");
+    const nearLeg = isRealNear ? "REAL (NEAR Testnet)" : "SIMULATED (offline mode)";
+    const crossChainLeg = isOffline ? "SIMULATED (offline mode)" : "SIMULATED (No 1Click testnet)";
+
+    return [
+      inv.id,
+      new Date(inv.created_at).toISOString().split("T")[0],
+      inv.due_date,
+      inv.client_name,
+      inv.description,
+      inv.amount_usd.toFixed(2),
+      inv.status,
+      "tUSDC (NEAR)",
+      inv.payer_chain || "N/A",
+      inv.near_tx_hash || "N/A",
+      inv.settled_at ? new Date(inv.settled_at).toISOString().split("T")[0] : "N/A",
+      crossChainLeg,
+      nearLeg
+    ];
+  });
 
   return disclaimer + [headers.join(","), ...rows.map(r => r.map(escapeCsv).join(","))].join("\n");
 }
