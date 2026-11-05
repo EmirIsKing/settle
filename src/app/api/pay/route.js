@@ -37,6 +37,8 @@ export async function POST(request) {
       success: true,
       attestedBy: reconciliation.attestedBy,
       oracleTxHash: reconciliation.oracleTxHash,
+      nearReceiptHash: reconciliation.nearReceiptHash,
+      mode: reconciliation.mode,
       invoice: reconciliation.invoice
     });
   } catch (err) {
