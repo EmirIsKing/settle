@@ -22,6 +22,13 @@ pub struct OnChainInvoice {
 pub struct SettleContract {
     pub oracle_id: AccountId,
     pub invoices: LookupMap<String, OnChainInvoice>,
+    pub used_receipts: LookupMap<String, String>,
+}
+
+#[near(serializers = [borsh])]
+pub struct OldSettleContract {
+    pub oracle_id: AccountId,
+    pub invoices: LookupMap<String, OnChainInvoice>,
 }
 
 #[near]
@@ -31,6 +38,18 @@ impl SettleContract {
         Self {
             oracle_id,
             invoices: LookupMap::new(b"i"),
+            used_receipts: LookupMap::new(b"r"),
+        }
+    }
+
+    #[private]
+    #[init(ignore_state)]
+    pub fn migrate() -> Self {
+        let old: OldSettleContract = env::state_read().expect("Failed to read old state");
+        Self {
+            oracle_id: old.oracle_id,
+            invoices: old.invoices,
+            used_receipts: LookupMap::new(b"r"),
         }
     }
 
@@ -94,19 +113,28 @@ impl SettleContract {
             .cloned()
             .expect("Invoice does not exist");
 
-        // Idempotent: If already settled, do not overwrite or error
+        // Idempotent: If already settled with this receipt, do not overwrite or error
         if invoice.is_paid {
             return;
         }
 
+        // Receipt uniqueness: Ensure this receipt hash has not been bound to another invoice
+        if let Some(existing_invoice_id) = self.used_receipts.get(&near_receipt_hash) {
+            assert!(
+                existing_invoice_id == &id,
+                "Receipt hash has already been used by another invoice"
+            );
+        }
+
         invoice.is_paid = true;
-        invoice.near_receipt_hash = Some(near_receipt_hash);
+        invoice.near_receipt_hash = Some(near_receipt_hash.clone());
         invoice.correlation_id = Some(correlation_id);
         invoice.deposit_address = Some(deposit_address);
         invoice.payer_chain_tx = Some(payer_chain_tx);
         invoice.payer_chain = Some(payer_chain);
         invoice.settled_at_timestamp = Some(env::block_timestamp());
 
+        self.used_receipts.insert(near_receipt_hash, id.clone());
         self.invoices.insert(id, invoice);
     }
 

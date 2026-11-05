@@ -41,7 +41,8 @@ export function getExplorerUrl(chain, txHash) {
 export async function executeBridgeTransfer({
   recipientAccount,
   amountCents = 15000,
-  amountUnits = null
+  amountUnits = null,
+  invoiceId = null
 }) {
   // If amountUnits is not provided, calculate 6-decimal micro-units: 1 cent = 10,000 micro-units
   const units = amountUnits || (BigInt(amountCents) * 10000n).toString();
@@ -51,6 +52,7 @@ export async function executeBridgeTransfer({
       mode: "SIMULATED",
       receiptHash: `sim_token_transfer_${Date.now().toString(16)}`,
       amountUnits: units,
+      memo: invoiceId || null,
       explorerUrl: `https://testnet.nearblocks.io/txns/sim_transfer`,
       tokenContract: CONFIG.usdcContractId
     };
@@ -68,7 +70,8 @@ export async function executeBridgeTransfer({
       "ft_transfer",
       {
         receiver_id: recipientAccount,
-        amount: units
+        amount: units,
+        memo: invoiceId || null
       },
       {
         attachedDeposit: "1 yocto",
@@ -81,6 +84,7 @@ export async function executeBridgeTransfer({
       mode: "REAL_TESTNET",
       receiptHash,
       amountUnits: units,
+      memo: invoiceId || null,
       explorerUrl: `https://testnet.nearblocks.io/txns/${receiptHash}`,
       tokenContract: CONFIG.usdcContractId
     };
@@ -91,6 +95,7 @@ export async function executeBridgeTransfer({
       mode: "SIMULATED",
       receiptHash: mockHash,
       amountUnits: units,
+      memo: invoiceId || null,
       explorerUrl: `https://testnet.nearblocks.io/txns/${mockHash}`,
       tokenContract: CONFIG.usdcContractId
     };
@@ -99,22 +104,26 @@ export async function executeBridgeTransfer({
 
 /**
  * Transaction-based verification: looks up the specific transfer tx via RPC,
- * confirms success, method ft_transfer, receiver, and amount.
+ * confirms success, sender (bridge simulator), method ft_transfer, receiver,
+ * amount, memo (bound to invoice ID), and creation timestamp ordering.
  */
 export async function verifyNearTokenTransferTx({
   txHash,
-  senderAccountId = CONFIG.bridgeSimulatorAccountId,
+  expectedSender = CONFIG.bridgeSimulatorAccountId,
   expectedReceiver,
   expectedAmountCents = null,
+  expectedInvoiceId = null,
   expectedTokenContract = CONFIG.usdcContractId,
-  rpcUrl = null
+  minTimestampMs = null,
+  rpcUrl = null,
+  mockTxData = null
 }) {
   if (!txHash) {
     throw new Error("RECEIPT_VERIFICATION_FAILED: Missing txHash");
   }
 
-  // If in offline mode, verify locally
-  if (CONFIG.mode !== "testnet" || txHash.startsWith("sim_")) {
+  // If in offline mode and no mockTxData provided, verify simple simulated hash
+  if ((CONFIG.mode !== "testnet" && !mockTxData && !rpcUrl) || (txHash.startsWith("sim_") && !mockTxData)) {
     return {
       mode: "OFFLINE",
       verified: true,
@@ -125,47 +134,62 @@ export async function verifyNearTokenTransferTx({
     };
   }
 
+  let tx;
   const endpoint = rpcUrl || CONFIG.nearNodeUrl;
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: "verify-tx-receipt",
-      method: "tx",
-      params: [txHash, senderAccountId]
-    })
-  });
 
-  const json = await res.json();
-  if (json.error || !json.result) {
-    throw new Error(`RECEIPT_VERIFICATION_FAILED: Transaction ${txHash} not found on RPC: ${json.error?.message || "Not found"}`);
+  if (mockTxData) {
+    tx = mockTxData;
+  } else {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: "verify-tx-receipt",
+        method: "tx",
+        params: [txHash, expectedSender || CONFIG.bridgeSimulatorAccountId]
+      })
+    });
+
+    const json = await res.json();
+    if (json.error || !json.result) {
+      throw new Error(`RECEIPT_VERIFICATION_FAILED: Transaction ${txHash} not found on RPC: ${json.error?.message || "Not found"}`);
+    }
+    tx = json.result;
   }
-
-  const tx = json.result;
 
   // 1. Confirm success status
   if (!tx.status || tx.status.Failure !== undefined) {
     throw new Error(`RECEIPT_VERIFICATION_FAILED: Transaction ${txHash} failed on-chain`);
   }
 
-  // 2. Confirm token contract
-  if (expectedTokenContract && tx.transaction.receiver_id !== expectedTokenContract) {
-    throw new Error(`RECEIPT_VERIFICATION_FAILED: Contract mismatch. Expected '${expectedTokenContract}', got '${tx.transaction.receiver_id}'`);
+  // 2. Require sender to be the configured bridge-simulator account
+  const actualSender = tx.transaction?.signer_id;
+  if (expectedSender && actualSender && actualSender !== expectedSender) {
+    throw new Error(`RECEIPT_VERIFICATION_FAILED: Sender mismatch. Expected '${expectedSender}', got '${actualSender}'`);
   }
 
-  // 3. Confirm method is ft_transfer
-  const action = tx.transaction.actions?.[0]?.FunctionCall;
+  // 3. Confirm token contract
+  if (expectedTokenContract && tx.transaction?.receiver_id !== expectedTokenContract) {
+    throw new Error(`RECEIPT_VERIFICATION_FAILED: Contract mismatch. Expected '${expectedTokenContract}', got '${tx.transaction?.receiver_id}'`);
+  }
+
+  // 4. Confirm method is ft_transfer
+  const action = tx.transaction?.actions?.[0]?.FunctionCall;
   if (!action || action.method_name !== "ft_transfer") {
     throw new Error(`RECEIPT_VERIFICATION_FAILED: Method mismatch. Expected 'ft_transfer', got '${action?.method_name}'`);
   }
 
-  // 4. Decode args and confirm receiver and amount
+  // 5. Decode args and confirm receiver and amount
   let args;
-  try {
-    args = JSON.parse(Buffer.from(action.args, "base64").toString());
-  } catch (err) {
-    throw new Error(`RECEIPT_VERIFICATION_FAILED: Failed to decode action args: ${err.message}`);
+  if (action.args_json) {
+    args = action.args_json;
+  } else {
+    try {
+      args = JSON.parse(Buffer.from(action.args, "base64").toString());
+    } catch (err) {
+      throw new Error(`RECEIPT_VERIFICATION_FAILED: Failed to decode action args: ${err.message}`);
+    }
   }
 
   if (expectedReceiver && args.receiver_id !== expectedReceiver) {
@@ -180,12 +204,52 @@ export async function verifyNearTokenTransferTx({
     }
   }
 
+  // 6. Bind receipts to invoices: require ft_transfer memo to equal invoice ID
+  if (expectedInvoiceId !== null && expectedInvoiceId !== undefined) {
+    if (args.memo !== expectedInvoiceId) {
+      throw new Error(`RECEIPT_VERIFICATION_FAILED: Memo mismatch. Expected memo to equal invoice ID '${expectedInvoiceId}', got '${args.memo || ""}'`);
+    }
+  }
+
+  // 7. Reject transfers from before the invoice was created
+  if (minTimestampMs !== null && minTimestampMs !== undefined) {
+    let txTimestampMs = null;
+    if (tx.block_timestamp_ms) {
+      txTimestampMs = tx.block_timestamp_ms;
+    } else if (tx.transaction_outcome?.block_hash && !mockTxData) {
+      try {
+        const blockRes = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: "verify-tx-block",
+            method: "block",
+            params: { block_id: tx.transaction_outcome.block_hash }
+          })
+        });
+        const blockJson = await blockRes.json();
+        if (blockJson.result?.header?.timestamp) {
+          txTimestampMs = Math.floor(blockJson.result.header.timestamp / 1e6);
+        }
+      } catch (err) {
+        console.warn(`[Block Timestamp Query Warning] ${err.message}`);
+      }
+    }
+
+    if (txTimestampMs !== null && txTimestampMs < minTimestampMs) {
+      throw new Error(`RECEIPT_VERIFICATION_FAILED: Transfer block timestamp (${new Date(txTimestampMs).toISOString()}) is earlier than invoice creation timestamp (${new Date(minTimestampMs).toISOString()})`);
+    }
+  }
+
   return {
-    mode: "REAL_TESTNET",
+    mode: mockTxData ? "MOCK_VALIDATED" : "REAL_TESTNET",
     verified: true,
     receiptHash: txHash,
+    sender: actualSender,
     recipient: args.receiver_id,
-    contract: tx.transaction.receiver_id,
+    memo: args.memo,
+    contract: tx.transaction?.receiver_id,
     amountUnits: args.amount,
     status: "ConfirmedOnRPC"
   };
@@ -250,17 +314,31 @@ export async function reconcilePaymentStatus({
   if (newStatus === INVOICE_STATUS.PAID && !transferReceiptHash) {
     const bridgeResult = await executeBridgeTransfer({
       recipientAccount: invoice.freelancer_id,
-      amountCents
+      amountCents,
+      invoiceId: invoice.id
     });
     transferReceiptHash = bridgeResult.receiptHash;
     bridgeMode = bridgeResult.mode;
   }
 
-  // 2. Transaction-based verification: look up the specific transfer tx via RPC
+  // 2. Receipt uniqueness check: reject if receipt is already bound to another invoice
+  if (transferReceiptHash && newStatus === INVOICE_STATUS.PAID) {
+    const existingWithReceipt = database.prepare(
+      "SELECT id FROM invoices WHERE near_receipt_hash = ? AND id != ?"
+    ).get(transferReceiptHash, invoiceId);
+    if (existingWithReceipt) {
+      throw new Error(`RECEIPT_ALREADY_USED: Receipt hash '${transferReceiptHash}' is already bound to invoice '${existingWithReceipt.id}'`);
+    }
+  }
+
+  // 3. Transaction-based verification: look up the specific transfer tx via RPC
   const verification = await verifyNearTokenTransferTx({
     txHash: transferReceiptHash,
+    expectedSender: CONFIG.bridgeSimulatorAccountId,
     expectedReceiver: invoice.freelancer_id,
-    expectedAmountCents: amountCents
+    expectedAmountCents: amountCents,
+    expectedInvoiceId: invoice.id,
+    minTimestampMs: invoice.created_at
   });
 
   const now = Date.now();
@@ -271,7 +349,7 @@ export async function reconcilePaymentStatus({
   let oracleTxHash = `sim_oracle_tx_${Date.now().toString(16)}`;
   let executionMode = "OFFLINE";
 
-  // 3. Real NEAR Testnet execution via Key 2 (Settlement Oracle)
+  // 4. Real NEAR Testnet execution via Key 2 (Settlement Oracle)
   if (CONFIG.mode === "testnet" && CONFIG.oraclePrivateKey && newStatus === INVOICE_STATUS.PAID) {
     try {
       const oracleNear = new Near({
@@ -301,10 +379,10 @@ export async function reconcilePaymentStatus({
     }
   }
 
-  // Update invoice table: store oracleTxHash as near_tx_hash
+  // Update invoice table: store oracleTxHash as near_tx_hash and transferReceiptHash as near_receipt_hash
   database.prepare(`
     UPDATE invoices
-    SET status = ?, near_tx_hash = ?, payer_chain = ?, payer_asset = ?,
+    SET status = ?, near_tx_hash = ?, near_receipt_hash = ?, payer_chain = ?, payer_asset = ?,
         deposit_address = coalesce(?, deposit_address),
         correlation_id = coalesce(?, correlation_id),
         settled_at = ?, updated_at = ?
@@ -312,6 +390,7 @@ export async function reconcilePaymentStatus({
   `).run(
     newStatus,
     oracleTxHash,
+    transferReceiptHash,
     finalChain,
     finalAsset,
     depositAddress,

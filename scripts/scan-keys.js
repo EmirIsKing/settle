@@ -39,3 +39,4 @@ console.log(`Private keys found outside .env: ${findings.length}`);
 if (findings.length > 0) {
   console.log("Findings:", findings);
 }
+

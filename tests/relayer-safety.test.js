@@ -341,50 +341,79 @@ describe("Settle Backend & Relayer Safety Tests", () => {
         receiverId = "tusdc.settle-relayer.testnet",
         methodName = "ft_transfer",
         recipient = "settle-freelancer.testnet",
-        amount = "150000000" // 150.00 tUSDC
+        amount = "150000000", // 150.00 tUSDC
+        sender = "settle-relayer.testnet",
+        memo = "inv_test_001",
+        blockTimestampMs = 1793867143591
       }) => {
-        return async () => ({
-          json: async () => ({
-            jsonrpc: "2.0",
-            result: {
-              status,
-              transaction: {
-                receiver_id: receiverId,
-                actions: [
-                  {
-                    FunctionCall: {
-                      method_name: methodName,
-                      args: Buffer.from(JSON.stringify({ receiver_id: recipient, amount })).toString("base64")
-                    }
+        return async (_url, options) => {
+          const body = options?.body ? JSON.parse(options.body) : {};
+          if (body.method === "block") {
+            return {
+              json: async () => ({
+                jsonrpc: "2.0",
+                result: {
+                  header: {
+                    timestamp: (BigInt(blockTimestampMs) * 1000000n).toString()
                   }
-                ]
+                }
+              })
+            };
+          }
+
+          return {
+            json: async () => ({
+              jsonrpc: "2.0",
+              result: {
+                status,
+                transaction: {
+                  signer_id: sender,
+                  receiver_id: receiverId,
+                  actions: [
+                    {
+                      FunctionCall: {
+                        method_name: methodName,
+                        args: Buffer.from(JSON.stringify({ receiver_id: recipient, amount, memo })).toString("base64")
+                      }
+                    }
+                  ]
+                },
+                transaction_outcome: {
+                  block_hash: "mock_block_hash_123"
+                }
               }
-            }
-          })
-        });
+            })
+          };
+        };
       };
 
-      test("CONFIRMS valid transfer tx with matching recipient and amount", async () => {
+      test("CONFIRMS valid transfer tx with matching recipient, amount, memo, and sender", async () => {
         CONFIG.mode = "testnet";
         globalThis.fetch = createMockRpcResponse({
           status: { SuccessValue: "" },
           recipient: "settle-freelancer.testnet",
-          amount: "150000000" // 15000 cents * 10000 = 150000000 micro-units
+          amount: "150000000",
+          memo: "inv_test_001",
+          sender: "settle-relayer.testnet",
+          blockTimestampMs: 1793867143591
         });
 
         try {
           const res = await verifyNearTokenTransferTx({
             txHash: "real_valid_tx_hash",
-            senderAccountId: "settle-relayer.testnet",
+            expectedSender: "settle-relayer.testnet",
             expectedReceiver: "settle-freelancer.testnet",
             expectedAmountCents: 15000,
-            expectedTokenContract: "tusdc.settle-relayer.testnet"
+            expectedInvoiceId: "inv_test_001",
+            expectedTokenContract: "tusdc.settle-relayer.testnet",
+            minTimestampMs: 1793867000000
           });
 
           assert.equal(res.verified, true);
           assert.equal(res.status, "ConfirmedOnRPC");
           assert.equal(res.recipient, "settle-freelancer.testnet");
           assert.equal(res.amountUnits, "150000000");
+          assert.equal(res.memo, "inv_test_001");
         } finally {
           globalThis.fetch = originalFetch;
           CONFIG.mode = "offline";
@@ -403,7 +432,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "failed_tx_hash",
-              senderAccountId: "settle-relayer.testnet",
+              expectedSender: "settle-relayer.testnet",
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000,
               expectedTokenContract: "tusdc.settle-relayer.testnet"
@@ -428,7 +457,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "wrong_recipient_tx",
-              senderAccountId: "settle-relayer.testnet",
+              expectedSender: "settle-relayer.testnet",
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000,
               expectedTokenContract: "tusdc.settle-relayer.testnet"
@@ -453,7 +482,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           await assert.rejects(
             async () => verifyNearTokenTransferTx({
               txHash: "underpaid_tx_hash",
-              senderAccountId: "settle-relayer.testnet",
+              expectedSender: "settle-relayer.testnet",
               expectedReceiver: "settle-freelancer.testnet",
               expectedAmountCents: 15000, // Expected $150.00
               expectedTokenContract: "tusdc.settle-relayer.testnet"
@@ -464,6 +493,148 @@ describe("Settle Backend & Relayer Safety Tests", () => {
           globalThis.fetch = originalFetch;
           CONFIG.mode = "offline";
         }
+      });
+
+      test("REJECTS when ft_transfer memo does not match invoice ID", async () => {
+        CONFIG.mode = "testnet";
+        globalThis.fetch = createMockRpcResponse({
+          status: { SuccessValue: "" },
+          recipient: "settle-freelancer.testnet",
+          amount: "150000000",
+          memo: "wrong_invoice_memo_999"
+        });
+
+        try {
+          await assert.rejects(
+            async () => verifyNearTokenTransferTx({
+              txHash: "memo_mismatch_tx_hash",
+              expectedSender: "settle-relayer.testnet",
+              expectedReceiver: "settle-freelancer.testnet",
+              expectedAmountCents: 15000,
+              expectedInvoiceId: "inv_legit_123",
+              expectedTokenContract: "tusdc.settle-relayer.testnet"
+            }),
+            /RECEIPT_VERIFICATION_FAILED: Memo mismatch. Expected memo to equal invoice ID 'inv_legit_123', got 'wrong_invoice_memo_999'/
+          );
+        } finally {
+          globalThis.fetch = originalFetch;
+          CONFIG.mode = "offline";
+        }
+      });
+
+      test("REJECTS when sender is not the configured bridge-simulator account", async () => {
+        CONFIG.mode = "testnet";
+        globalThis.fetch = createMockRpcResponse({
+          status: { SuccessValue: "" },
+          recipient: "settle-freelancer.testnet",
+          amount: "150000000",
+          sender: "rogue-sender.testnet"
+        });
+
+        try {
+          await assert.rejects(
+            async () => verifyNearTokenTransferTx({
+              txHash: "wrong_sender_tx_hash",
+              expectedSender: "settle-relayer.testnet",
+              expectedReceiver: "settle-freelancer.testnet",
+              expectedAmountCents: 15000,
+              expectedTokenContract: "tusdc.settle-relayer.testnet"
+            }),
+            /RECEIPT_VERIFICATION_FAILED: Sender mismatch. Expected 'settle-relayer.testnet', got 'rogue-sender.testnet'/
+          );
+        } finally {
+          globalThis.fetch = originalFetch;
+          CONFIG.mode = "offline";
+        }
+      });
+
+      test("REJECTS when transfer block timestamp is earlier than invoice creation timestamp", async () => {
+        CONFIG.mode = "testnet";
+        const invoiceCreatedAt = 1793867143591;
+        const olderBlockTimestamp = invoiceCreatedAt - 3600000; // 1 hour earlier
+
+        globalThis.fetch = createMockRpcResponse({
+          status: { SuccessValue: "" },
+          recipient: "settle-freelancer.testnet",
+          amount: "150000000",
+          blockTimestampMs: olderBlockTimestamp
+        });
+
+        try {
+          await assert.rejects(
+            async () => verifyNearTokenTransferTx({
+              txHash: "old_block_tx_hash",
+              expectedSender: "settle-relayer.testnet",
+              expectedReceiver: "settle-freelancer.testnet",
+              expectedAmountCents: 15000,
+              minTimestampMs: invoiceCreatedAt,
+              expectedTokenContract: "tusdc.settle-relayer.testnet"
+            }),
+            /RECEIPT_VERIFICATION_FAILED: Transfer block timestamp .* is earlier than invoice creation timestamp/
+          );
+        } finally {
+          globalThis.fetch = originalFetch;
+          CONFIG.mode = "offline";
+        }
+      });
+
+      test("REJECTS reuse of one receipt hash for two different invoices", async () => {
+        const testDb = getDb(":memory:");
+        const inv1 = createInvoice({
+          freelancerId: "settle-freelancer.testnet",
+          clientName: "Client A",
+          amountUsd: 150,
+          dueDate: "2026-12-01",
+          db: testDb
+        });
+        const inv2 = createInvoice({
+          freelancerId: "settle-freelancer.testnet",
+          clientName: "Client B",
+          amountUsd: 150,
+          dueDate: "2026-12-01",
+          db: testDb
+        });
+
+        const sharedReceipt = "shared_near_receipt_hash_999";
+
+        // First settlement of inv1 with sharedReceipt succeeds
+        const res1 = await reconcilePaymentStatus({
+          invoiceId: inv1.id,
+          newStatus: INVOICE_STATUS.PAID,
+          nearReceiptHash: sharedReceipt,
+          db: testDb
+        });
+        assert.equal(res1.invoice.status, "PAID");
+
+        // Attempting to settle inv2 with the same receipt must be rejected
+        await assert.rejects(
+          async () => reconcilePaymentStatus({
+            invoiceId: inv2.id,
+            newStatus: INVOICE_STATUS.PAID,
+            nearReceiptHash: sharedReceipt,
+            db: testDb
+          }),
+          /RECEIPT_ALREADY_USED: Receipt hash 'shared_near_receipt_hash_999' is already bound to invoice/
+        );
+      });
+
+      test("ENFORCES SQLite unique constraint on near_receipt_hash column", () => {
+        const testDb = getDb(":memory:");
+        testDb.prepare(`
+          INSERT INTO invoices (id, freelancer_id, client_name, description, amount_usd, due_date, status, created_at, updated_at, near_receipt_hash)
+          VALUES ('inv_db_1', 'f1.testnet', 'Client 1', 'Work', 100, '2026-12-01', 'PAID', 1000, 1000, 'unique_hash_123')
+        `).run();
+
+        // Inserting another row with the same near_receipt_hash must trigger UNIQUE constraint
+        assert.throws(
+          () => {
+            testDb.prepare(`
+              INSERT INTO invoices (id, freelancer_id, client_name, description, amount_usd, due_date, status, created_at, updated_at, near_receipt_hash)
+              VALUES ('inv_db_2', 'f2.testnet', 'Client 2', 'Work', 200, '2026-12-01', 'PAID', 1000, 1000, 'unique_hash_123')
+            `).run();
+          },
+          /UNIQUE constraint failed/
+        );
       });
     });
   });

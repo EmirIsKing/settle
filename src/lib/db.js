@@ -36,11 +36,16 @@ export function getDb(customPath = null) {
       updated_at INTEGER NOT NULL,
       settled_at INTEGER,
       near_tx_hash TEXT,
+      near_receipt_hash TEXT UNIQUE,
       payer_chain TEXT,
       payer_asset TEXT,
       deposit_address TEXT,
       correlation_id TEXT
     );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_receipt_hash
+    ON invoices(near_receipt_hash)
+    WHERE near_receipt_hash IS NOT NULL;
 
     CREATE TABLE IF NOT EXISTS relayer_nonces (
       account_id TEXT NOT NULL,
@@ -76,6 +81,17 @@ export function getDb(customPath = null) {
       amount_yocto TEXT NOT NULL
     );
   `);
+
+  try {
+    db.exec(`ALTER TABLE invoices ADD COLUMN near_receipt_hash TEXT;`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_receipt_hash ON invoices(near_receipt_hash) WHERE near_receipt_hash IS NOT NULL;`);
+  } catch {
+    // Index already exists
+  }
 
   if (!customPath) {
     dbInstance = db;

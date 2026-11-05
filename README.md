@@ -37,10 +37,10 @@
 | Step | Status | Technical Implementation |
 |---|---|---|
 | **tUSDC Storage Sponsorship** | **REAL** | Relayer calls `storage_deposit` on `tusdc.settle-relayer.testnet` with 0.00125 NEAR |
-| **Invoice Terms Registration** | **REAL** | Signed by freelancer browser key via NEP-366; relayed to `settle-contract.testnet` |
+| **Invoice Terms Registration** | **REAL (Demo Key)** | Signed via NEP-366 delegate action relayed to `settle-contract.testnet` (server-assisted demo key in testnet demo; client-held browser key in production) |
 | **1Click Exchange Quote** | **REAL** | Live API query to `https://1click.chaindefuser.com/v0/quote` (`dry: true`) |
 | **Client Cross-Chain Deposit** | **SIMULATED** | Simulated deposit (NEAR Intents 1Click has no testnet environment; mock deposit & tx) |
-| **NEP-141 Token Receipt Check** | **REAL** | RPC lookup verifying on-chain `ft_transfer` success, receiver match, and exact amount match |
+| **NEP-141 Token Receipt Check** | **REAL** | RPC lookup verifying on-chain `ft_transfer` success, receiver match, memo match, and exact amount match |
 | **Oracle Settle Attestation** | **REAL** | Oracle key calls `settle_invoice` on `settle-contract.testnet` |
 | **Bookkeeper Ledger & Links** | **REAL** | Explorer links point to live transactions on `testnet.nearblocks.io` |
 
@@ -66,9 +66,10 @@ Every on-chain step in Settle has been deployed, executed, and verified on NEAR 
 ### 4.3 Key Separation & NEP-366 Signing Lifecycle
 Signing responsibilities and keys are strictly segregated:
 
-1. **Browser Key (Freelancer-Signed Terms)**:
-   - The freelancer's browser uses a **function-call access key limited strictly to our contract** (`record_invoice`). It has zero permission to transfer NEAR tokens or modify keys.
-   - When creating an invoice, the freelancer signs an off-chain NEP-366 Delegate Action containing the invoice terms (id, amount, freelancer account, description).
+1. **Freelancer Key (Demo vs. Production Signing)**:
+   - **Demo Mode**: For frictionless evaluation without requiring judges or reviewers to set up testnet keychains, invoice terms in this testnet demo are signed using the server-assisted testnet key (`settle-freelancer.testnet`).
+   - **Production Architecture**: The freelancer's browser holds a **function-call access key limited strictly to our contract** (`record_invoice`). It has zero permission to transfer NEAR tokens or modify keys, ensuring zero server custody.
+   - When creating an invoice, an off-chain NEP-366 Delegate Action is signed containing the invoice terms (id, amount, freelancer account, description).
    - **On-chain Guarantee**: Invoice terms are **tamper-proof** because they bear the freelancer's cryptographic signature.
 2. **Key 1: Gas Relayer (`settle-relayer.testnet`)**:
    - The gas relayer validates the delegate action against strict safety policies (receiver allowlist, method allowlist, nonce replay checks, rate limits) and submits the NEP-366 transaction. The freelancer pays **0 NEAR**.
@@ -155,8 +156,8 @@ How Settle sustains itself post-hackathon:
 ## 8. Honest Limitations
 
 - **1Click Testnet**: Cross-chain swaps on NEAR Intents are mainnet-only; all cross-chain deposits on testnet are simulated.
-- **tUSDC Testnet Token**: Because `usdc.fakes.testnet` has no public mint function, Settle deployed and uses `tusdc.settle-relayer.testnet` ("tUSDC", 6 decimals) on NEAR testnet. The bridge simulator transfers the exact invoice face value in tUSDC cents, verified via on-chain RPC lookup. No label claims mainnet USDC.
-- **Key Custody in Demo**: In the current testnet demonstration environment, the server assists in signing the freelancer's NEP-366 delegate action for convenience. In production mode, the freelancer's browser holds the function-call access key directly in client storage, ensuring the server never holds contractor keys.
+- **tUSDC Testnet Token & Minting Permissions**: `tusdc.settle-relayer.testnet` ("tUSDC", 6 decimals) is strictly a test token deployed on NEAR testnet for this hackathon demo; it has no real monetary value. Only the contract owner account (`settle-relayer.testnet`) has permission to call `mint()`. The bridge simulator uses this test token to transfer the exact invoice face value in tUSDC cents on testnet, verified via on-chain RPC lookup. No label claims mainnet USDC.
+- **Key Custody in Demo**: In the current testnet demonstration environment, the server assists in signing the freelancer's NEP-366 delegate action for evaluation convenience. In production mode, the freelancer's browser holds the function-call access key directly in client storage, ensuring the server never holds contractor keys.
 - **Relayer Gas Budget**: Daily gas cap (500 Tgas) protects the relayer account from balance exhaustion.
 - **Fiat Off-Ramps**: Payout is delivered in on-chain USDC on NEAR; contractors must use local P2P or exchanges for fiat bank off-ramps.
 - **Cryptographic Payer Requirement**: Clients must hold supported crypto assets on at least one supported network.
@@ -211,7 +212,7 @@ How Settle sustains itself post-hackathon:
    ```bash
    npm test
    ```
-   Expected output: `All relayer safety and reconciliation tests passed.` (18/18 tests pass).
+   Expected output: `All relayer safety and reconciliation tests passed.` (27/27 tests pass across 7 suites).
 
 3. **Live NEAR Testnet Execution (Optional: `MODE=testnet`)**:
    To connect to live NEAR testnet contracts and verify real transactions:
