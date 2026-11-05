@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+dist
+target
+**/target
+.env
+.env.local
+*.db
+*.sqlite
+.DS_Store
+

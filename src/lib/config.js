@@ -1,0 +1,57 @@
+import path from "path";
+import fs from "fs";
+
+// Load .env if present
+if (fs.existsSync(".env")) {
+  try {
+    process.loadEnvFile(".env");
+  } catch (e) {
+    // ignore
+  }
+}
+
+export const CONFIG = {
+  // Default to 'offline' for clean clones so 'npm test' runs with no secrets
+  mode: process.env.MODE || "offline", // 'offline' | 'testnet'
+  nearNetwork: process.env.NEAR_NETWORK || "testnet",
+  nearNodeUrl: process.env.NEAR_NODE_URL || "https://rpc.testnet.near.org",
+  settleContractId: process.env.SETTLE_CONTRACT_ID || "settle-contract.testnet",
+  
+  // Testnet NEP-141 token: tusdc.settle-relayer.testnet (tUSDC with 6 decimals)
+  usdcContractId: process.env.USDC_CONTRACT_ID || "tusdc.settle-relayer.testnet",
+  tokenSymbol: "tUSDC",
+  tokenDecimals: 6,
+
+  // Separate keys for Gas Relayer and Settlement Oracle
+  relayerAccountId: process.env.RELAYER_ACCOUNT_ID || "settle-relayer.testnet",
+  relayerPrivateKey: process.env.RELAYER_PRIVATE_KEY || "",
+
+  oracleAccountId: process.env.ORACLE_ACCOUNT_ID || "settle-oracle.testnet",
+  oraclePrivateKey: process.env.ORACLE_PRIVATE_KEY || "",
+
+  freelancerAccountId: process.env.FREELANCER_ACCOUNT_ID || "settle-freelancer.testnet",
+  freelancerPrivateKey: process.env.FREELANCER_PRIVATE_KEY || "",
+
+  // Bridge simulator account (funds testnet NEP-141 token transfer to simulate bridge deposit)
+  bridgeSimulatorAccountId: process.env.BRIDGE_SIMULATOR_ACCOUNT_ID || process.env.RELAYER_ACCOUNT_ID || "settle-relayer.testnet",
+  bridgeSimulatorPrivateKey: process.env.BRIDGE_SIMULATOR_PRIVATE_KEY || process.env.RELAYER_PRIVATE_KEY || "",
+  
+  // 1Click API config
+  oneClickApiUrl: process.env.ONECLICK_API_URL || "https://1click.chaindefuser.com/v0",
+  oneClickApiKey: process.env.ONECLICK_API_KEY || "",
+
+  // Relayer Safety Limits (near-relayer-safety)
+  allowedContractIds: [process.env.SETTLE_CONTRACT_ID || "settle-contract.testnet"],
+  allowedMethods: ["record_invoice"],
+  maxGasAllowedTgas: 50,
+  maxDepositYocto: 0n,
+  dailyGasBudgetTgas: 500,
+  rateLimitMaxRequestsPerWindow: 10,
+  rateLimitWindowMs: 60 * 1000,
+
+  // Explicit narrow exception: storage deposit sponsorship
+  storageDepositAmountYocto: 1250000000000000000000n, // Exactly 0.00125 NEAR
+
+  // Database
+  databasePath: process.env.DATABASE_PATH || path.join(process.cwd(), "data", "settle.db"),
+};
