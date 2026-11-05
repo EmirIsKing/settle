@@ -1,6 +1,12 @@
 import path from "path";
 import fs from "fs";
 
+const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+if (nodeMajor < 22 || (nodeMajor === 22 && nodeMinor < 13)) {
+  console.error(`\x1b[31mError: Settle requires Node.js >= 22.13.0. Current version is ${process.version}.\x1b[0m`);
+  process.exit(1);
+}
+
 // Load .env if present
 if (fs.existsSync(".env")) {
   try {

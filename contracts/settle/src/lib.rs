@@ -25,12 +25,6 @@ pub struct SettleContract {
     pub used_receipts: LookupMap<String, String>,
 }
 
-#[near(serializers = [borsh])]
-pub struct OldSettleContract {
-    pub oracle_id: AccountId,
-    pub invoices: LookupMap<String, OnChainInvoice>,
-}
-
 #[near]
 impl SettleContract {
     #[init]
@@ -38,17 +32,6 @@ impl SettleContract {
         Self {
             oracle_id,
             invoices: LookupMap::new(b"i"),
-            used_receipts: LookupMap::new(b"r"),
-        }
-    }
-
-    #[private]
-    #[init(ignore_state)]
-    pub fn migrate() -> Self {
-        let old: OldSettleContract = env::state_read().expect("Failed to read old state");
-        Self {
-            oracle_id: old.oracle_id,
-            invoices: old.invoices,
             used_receipts: LookupMap::new(b"r"),
         }
     }

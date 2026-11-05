@@ -81,3 +81,4 @@ main().catch(err => {
   console.error("Setup bridge account failed:", err);
   process.exit(1);
 });
+

@@ -143,7 +143,8 @@ async function runFullPaidInvoiceFlow() {
   // Execute bridge token transfer of EXACT face value (150.00 tUSDC = 150000000 micro-units)
   const bridgeTransfer = await executeBridgeTransfer({
     recipientAccount: freelancerId,
-    amountCents: 15000
+    amountCents: 15000,
+    invoiceId: invoice.id
   });
   console.log(`   Bridge Transfer: ${bridgeTransfer.receiptHash}`);
   console.log(`   Token Amount   : 150.00 tUSDC (${bridgeTransfer.amountUnits} micro-units)`);
@@ -152,6 +153,7 @@ async function runFullPaidInvoiceFlow() {
     txHash: bridgeTransfer.receiptHash,
     expectedReceiver: invoice.freelancer_id,
     expectedAmountCents: 15000,
+    expectedInvoiceId: invoice.id,
     expectedTokenContract: CONFIG.usdcContractId
   });
   console.log(`   1Click Status  : ${depositStatus.status}`);

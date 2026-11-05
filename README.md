@@ -168,6 +168,7 @@ How Settle sustains itself post-hackathon:
 - **Bridge Simulator Account**: In production mainnet, 1Click market makers deliver native USDC directly to the contractor. In testnet demonstration mode, simulated deposits are funded by a dedicated testnet account (`bridge.settle-relayer.testnet`), isolated from the relayer and oracle accounts.
 - **tUSDC Testnet Token & Minting Permissions**: `tusdc.settle-relayer.testnet` ("tUSDC", 6 decimals) is strictly a test token deployed on NEAR testnet for this hackathon demo; it has no real monetary value. Only the contract owner account (`settle-relayer.testnet`) has permission to call `mint()`. The bridge simulator uses this test token to transfer the exact invoice face value in tUSDC cents on testnet, verified via on-chain RPC lookup. No label claims mainnet USDC.
 - **Key Custody in Demo**: In the current testnet demonstration environment, the server assists in signing the freelancer's NEP-366 delegate action for evaluation convenience. In production mode, the freelancer's browser holds the function-call access key directly in client storage, ensuring the server never holds contractor keys.
+- **Contract Unit Testing Environment**: Native `cargo test` execution on Windows requires CMake and NASM for compiling the cryptographic backend (`aws-lc-sys` dependency of `near-sdk/unit-testing`). Contract WASM compilation targets `wasm32-unknown-unknown` without host C compiler dependencies, and contract business logic (oracle authorization, replay rejection, settlement transitions) is tested via the test harness in `tests/contract-integration.test.js` (`npm test`).
 - **Relayer Gas Budget**: Daily gas cap (500 Tgas) protects the relayer account from balance exhaustion.
 - **Fiat Off-Ramps**: Payout is delivered in on-chain USDC on NEAR; contractors must use local P2P or exchanges for fiat bank off-ramps.
 - **Cryptographic Payer Requirement**: Clients must hold supported crypto assets on at least one supported network.
@@ -205,7 +206,7 @@ How Settle sustains itself post-hackathon:
 ## 10. Prerequisites & Quickstart
 
 ### Prerequisites
-- Node.js `v20.x` or later (tested on `v22.15.0`)
+- Node.js `>= 22.13.0` (tested on `v22.15.0`; enforced via `package.json` engines and `.nvmrc`)
 - npm or pnpm
 - Rust and `cargo` (optional; only needed if recompiling the contract; precompiled WASM included)
 
@@ -222,7 +223,7 @@ How Settle sustains itself post-hackathon:
    ```bash
    npm test
    ```
-   Expected output: `All relayer safety and reconciliation tests passed.` (28/28 tests pass across 7 suites).
+   Expected output: `All relayer safety and reconciliation tests passed.` (31/31 tests pass across 8 suites).
 
 3. **Live NEAR Testnet Execution (Optional: `MODE=testnet`)**:
    To connect to live NEAR testnet contracts and verify real transactions:
