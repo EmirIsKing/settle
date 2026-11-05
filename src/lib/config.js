@@ -1,16 +1,31 @@
 import path from "path";
 import fs from "fs";
 
-const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
-if (nodeMajor < 22 || (nodeMajor === 22 && nodeMinor < 13)) {
-  console.error(`\x1b[31mError: Settle requires Node.js >= 22.13.0. Current version is ${process.version}.\x1b[0m`);
+const [nodeMajor] = process.versions.node.split(".").map(Number);
+if (nodeMajor < 18) {
+  console.error(`\x1b[31mError: Settle requires Node.js >= 18.0.0. Current version is ${process.version}.\x1b[0m`);
   process.exit(1);
 }
 
 // Load .env if present
 if (fs.existsSync(".env")) {
   try {
-    process.loadEnvFile(".env");
+    if (typeof process.loadEnvFile === "function") {
+      process.loadEnvFile(".env");
+    } else {
+      const content = fs.readFileSync(".env", "utf-8");
+      for (const line of content.split("\n")) {
+        const trimmed = line.trim();
+        if (trimmed && !trimmed.startsWith("#")) {
+          const idx = trimmed.indexOf("=");
+          if (idx !== -1) {
+            const k = trimmed.substring(0, idx).trim();
+            const v = trimmed.substring(idx + 1).trim();
+            if (!process.env[k]) process.env[k] = v;
+          }
+        }
+      }
+    }
   } catch (e) {
     // ignore
   }

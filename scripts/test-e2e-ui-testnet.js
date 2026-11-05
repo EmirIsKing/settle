@@ -51,6 +51,7 @@ async function runTestnetUiFlow() {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      invoiceId: invoice.id,
       originAsset: "nep141:base-usdc.testnet",
       amountUsd: invoice.amount_usd,
       freelancerNearAccount: invoice.freelancer_id

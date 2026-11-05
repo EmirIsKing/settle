@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=18.0.0"
   },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests/*.test.js && echo All relayer safety and reconciliation tests passed.",
+    "test": "node --test tests/contract-integration.test.js tests/oneclick.test.js tests/relayer-safety.test.js && echo All relayer safety and reconciliation tests passed.",
     "demo": "node scripts/demo-flow.js",
     "seed:demo": "node scripts/seed-demo.js"
   },

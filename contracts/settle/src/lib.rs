@@ -1,5 +1,5 @@
 use near_sdk::store::LookupMap;
-use near_sdk::{env, near, AccountId, PanicOnDefault};
+use near_sdk::{env, near, require, AccountId, PanicOnDefault};
 
 #[near(serializers = [json, borsh])]
 #[derive(Clone)]
@@ -46,15 +46,15 @@ impl SettleContract {
         description: String,
     ) {
         let caller = env::predecessor_account_id();
-        assert!(
+        require!(
             caller == freelancer_id,
             "Unauthorized: Invoice terms must be recorded by the freelancer"
         );
-        assert!(
+        require!(
             !self.invoices.contains_key(&id),
             "Invoice with this ID already exists"
         );
-        assert!(amount_usd_cents > 0, "Amount must be greater than zero");
+        require!(amount_usd_cents > 0, "Amount must be greater than zero");
 
         let invoice = OnChainInvoice {
             id: id.clone(),
@@ -85,8 +85,8 @@ impl SettleContract {
         payer_chain: String,
     ) {
         let caller = env::predecessor_account_id();
-        assert_eq!(
-            caller, self.oracle_id,
+        require!(
+            caller == self.oracle_id,
             "Unauthorized: Only the designated settlement oracle can attest settlement"
         );
 
@@ -94,7 +94,7 @@ impl SettleContract {
             .invoices
             .get(&id)
             .cloned()
-            .expect("Invoice does not exist");
+            .unwrap_or_else(|| env::panic_str("Invoice does not exist"));
 
         // Idempotent: If already settled with this receipt, do not overwrite or error
         if invoice.is_paid {
@@ -123,5 +123,164 @@ impl SettleContract {
     /// View method: retrieves on-chain invoice details
     pub fn get_invoice(&self, id: String) -> Option<OnChainInvoice> {
         self.invoices.get(&id).cloned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use near_sdk::test_utils::VMContextBuilder;
+    use near_sdk::testing_env;
+
+    fn get_context(predecessor: AccountId) -> VMContextBuilder {
+        let mut builder = VMContextBuilder::new();
+        builder.predecessor_account_id(predecessor);
+        builder
+    }
+
+    #[test]
+    fn test_record_and_settle() {
+        let oracle: AccountId = "oracle.testnet".parse().unwrap();
+        let freelancer: AccountId = "freelancer.testnet".parse().unwrap();
+
+        let mut context = get_context(freelancer.clone());
+        testing_env!(context.build());
+
+        let mut contract = SettleContract::new(oracle.clone());
+        contract.record_invoice(
+            "inv_1".to_string(),
+            freelancer.clone(),
+            5000,
+            "Test invoice".to_string(),
+        );
+
+        let inv = contract.get_invoice("inv_1".to_string()).unwrap();
+        assert_eq!(inv.amount_usd_cents, 5000);
+        assert!(!inv.is_paid);
+
+        testing_env!(context.predecessor_account_id(oracle).build());
+        contract.settle_invoice(
+            "inv_1".to_string(),
+            "rcpt_1".to_string(),
+            "corr_1".to_string(),
+            "0x123".to_string(),
+            "0xabc".to_string(),
+            "Base".to_string(),
+        );
+
+        let settled = contract.get_invoice("inv_1".to_string()).unwrap();
+        assert!(settled.is_paid);
+        assert_eq!(settled.near_receipt_hash, Some("rcpt_1".to_string()));
+    }
+
+    #[test]
+    #[should_panic(expected = "Unauthorized: Only the designated settlement oracle can attest settlement")]
+    fn test_settle_unauthorized() {
+        let oracle: AccountId = "oracle.testnet".parse().unwrap();
+        let freelancer: AccountId = "freelancer.testnet".parse().unwrap();
+
+        let mut context = get_context(freelancer.clone());
+        testing_env!(context.build());
+
+        let mut contract = SettleContract::new(oracle);
+        contract.record_invoice(
+            "inv_1".to_string(),
+            freelancer.clone(),
+            5000,
+            "Test invoice".to_string(),
+        );
+
+        contract.settle_invoice(
+            "inv_1".to_string(),
+            "rcpt_1".to_string(),
+            "corr_1".to_string(),
+            "0x123".to_string(),
+            "0xabc".to_string(),
+            "Base".to_string(),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "Receipt hash has already been used by another invoice")]
+    fn test_duplicate_receipt_rejection() {
+        let oracle: AccountId = "oracle.testnet".parse().unwrap();
+        let freelancer: AccountId = "freelancer.testnet".parse().unwrap();
+
+        let mut context = get_context(freelancer.clone());
+        testing_env!(context.build());
+
+        let mut contract = SettleContract::new(oracle.clone());
+        contract.record_invoice(
+            "inv_1".to_string(),
+            freelancer.clone(),
+            5000,
+            "Test 1".to_string(),
+        );
+        contract.record_invoice(
+            "inv_2".to_string(),
+            freelancer.clone(),
+            8000,
+            "Test 2".to_string(),
+        );
+
+        testing_env!(context.predecessor_account_id(oracle).build());
+        contract.settle_invoice(
+            "inv_1".to_string(),
+            "rcpt_duplicate".to_string(),
+            "corr_1".to_string(),
+            "0x123".to_string(),
+            "0xabc".to_string(),
+            "Base".to_string(),
+        );
+
+        // Try settling invoice 2 with the same receipt
+        contract.settle_invoice(
+            "inv_2".to_string(),
+            "rcpt_duplicate".to_string(),
+            "corr_2".to_string(),
+            "0x456".to_string(),
+            "0xdef".to_string(),
+            "Base".to_string(),
+        );
+    }
+
+    #[test]
+    fn test_settle_idempotency() {
+        let oracle: AccountId = "oracle.testnet".parse().unwrap();
+        let freelancer: AccountId = "freelancer.testnet".parse().unwrap();
+
+        let mut context = get_context(freelancer.clone());
+        testing_env!(context.build());
+
+        let mut contract = SettleContract::new(oracle.clone());
+        contract.record_invoice(
+            "inv_1".to_string(),
+            freelancer.clone(),
+            5000,
+            "Test".to_string(),
+        );
+
+        testing_env!(context.predecessor_account_id(oracle).build());
+        contract.settle_invoice(
+            "inv_1".to_string(),
+            "rcpt_1".to_string(),
+            "corr_1".to_string(),
+            "0x123".to_string(),
+            "0xabc".to_string(),
+            "Base".to_string(),
+        );
+
+        // Calling settle_invoice again on already settled invoice is a no-op (idempotent)
+        contract.settle_invoice(
+            "inv_1".to_string(),
+            "rcpt_1".to_string(),
+            "corr_1".to_string(),
+            "0x123".to_string(),
+            "0xabc".to_string(),
+            "Base".to_string(),
+        );
+
+        let settled = contract.get_invoice("inv_1".to_string()).unwrap();
+        assert!(settled.is_paid);
     }
 }

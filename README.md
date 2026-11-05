@@ -38,8 +38,8 @@
 |---|---|---|
 | **tUSDC Storage Sponsorship** | **REAL** | Relayer calls `storage_deposit` on `tusdc.settle-relayer.testnet` with 0.00125 NEAR |
 | **Invoice Terms Registration** | **REAL (Demo Key)** | Signed via NEP-366 delegate action relayed to `settle-contract.testnet` (server-assisted demo key in testnet demo; client-held browser key in production) |
-| **1Click Exchange Quote** | **REAL** | Live API query to `https://1click.chaindefuser.com/v0/quote` (`dry: true`) |
-| **Client Cross-Chain Deposit** | **SIMULATED** | Simulated deposit (NEAR Intents 1Click has no testnet environment; mock deposit & tx) |
+| **1Click Exchange Quote** | **SIMULATED (Testnet) / REAL (Mainnet)** | Testnet uses simulated quote matching official 1Click schema; mainnet uses live API query to `https://1click.chaindefuser.com/v0/quote` |
+| **Client Cross-Chain Deposit** | **SIMULATED** | Simulated deposit (NEAR Intents 1Click operates exclusively on mainnet assets; deposit address & tx are simulated in testnet mode) |
 | **NEP-141 Token Receipt Check** | **REAL** | RPC lookup verifying on-chain `ft_transfer` success, receiver match, memo match, and exact amount match |
 | **Oracle Settle Attestation** | **REAL** | Oracle key calls `settle_invoice` on `settle-contract.testnet` |
 | **Bookkeeper Ledger & Links** | **REAL** | Explorer links point to live transactions on `testnet.nearblocks.io` |
@@ -54,6 +54,7 @@ Every on-chain step in Settle has been deployed, executed, and verified on NEAR 
 | **Contract Deployment (v1 Initial)** | Tx `EPs5mvkeEd3mgPmG1exv...` | [View Deploy Tx](https://testnet.nearblocks.io/txns/EPs5mvkeEd3mgPmG1exvRbSkLsD5jSegqQkQBn8v6t9K) |
 | **Contract Initialization** | Tx `91Fr9eiAffP5YW9te83t...` | [View Init Tx](https://testnet.nearblocks.io/txns/91Fr9eiAffP5YW9te83t4PakKASbAN3NuqKpsRyMFU25) |
 | **Contract Upgrade (v2 Receipt Binding)** | Tx `BhiXBubvUzv6Nmwu63CS...` | [View v2 Upgrade Deploy Tx](https://testnet.nearblocks.io/txns/BhiXBubvUzv6Nmwu63CS3p1FLKdC5AWVJQ3YjVq2NKKF) |
+| **Contract Upgrade (v3 Readable Panics)** | Tx `gAbi1em1VVvzxNxxqLGc...` | [View v3 Deploy Tx](https://testnet.nearblocks.io/txns/gAbi1em1VVvzxNxxqLGc9fBYzRF3LUjtx3GpRVWP94i) |
 | **Contract State Migration** | Tx `A2opaqCcUiuHaADpqko4...` | [View Migration Tx](https://testnet.nearblocks.io/txns/A2opaqCcUiuHaADpqko4KVFuzEFMrcssnRCG8rXRQsMP) |
 | **tUSDC Token Contract** | `tusdc.settle-relayer.testnet` | [View Token Contract](https://testnet.nearblocks.io/address/tusdc.settle-relayer.testnet) |
 | **Token Deployment & Init** | Tx `H93ha8Vm6ezkegn4tpGm...` | [View Token Deploy Tx](https://testnet.nearblocks.io/txns/H93ha8Vm6ezkegn4tpGmWyKi6cWKWawJoCAxyRGsioVB) |
@@ -66,7 +67,9 @@ Every on-chain step in Settle has been deployed, executed, and verified on NEAR 
 | **Real Token Transfer (Exact $150.00)** | Tx `4t4oyy2BwRbsMYbYfXso...` | [View ft_transfer Tx](https://testnet.nearblocks.io/txns/4t4oyy2BwRbsMYbYfXso8PZRTcxH1hjzq7jf5y1XaKE2) |
 | **NEP-366 Invoice Recording** | Tx `7h6M1H878RMrupQGiast...` | [View record_invoice Tx](https://testnet.nearblocks.io/txns/7h6M1H878RMrupQGiastvL8d6brN6brUxrJhQbwBiKXk) |
 | **Oracle Settlement Attestation** | Tx `8xbjf3cmNuLJaWrSNkSy...` | [View settle_invoice Tx](https://testnet.nearblocks.io/txns/8xbjf3cmNuLJaWrSNkSyhTqpYchTThotHfGVakfHgALy) |
-| **Duplicate Receipt Rejected On-Chain** | Tx `6SpCLgNDGc7R48QyH3q7...` | [View Settle 1 Tx (Settle 2 Trapped)](https://testnet.nearblocks.io/txns/6SpCLgNDGc7R48QyH3q7btgQAXRSMtwEf3ga2skyyEFb) |
+| **Duplicate Receipt Rejected On-Chain** | Tx `GxF15yq3UrhsGNxuwEgH...` | [View Rejected Duplicate Receipt Tx](https://testnet.nearblocks.io/txns/GxF15yq3UrhsGNxuwEgHRiytfxMjZgHDVrCEsV1AN2MJ) *(Panic: "Receipt hash has already been used by another invoice")* |
+| **Unauthorized Settle Rejected On-Chain** | Tx `FJNnQBcF6WXweap2JogE...` | [View Rejected Unauthorized Caller Tx](https://testnet.nearblocks.io/txns/FJNnQBcF6WXweap2JogETs52XQJ587S3BBXyrcu3GAAw) *(Panic: "Unauthorized: Only the designated settlement oracle can attest settlement")* |
+| **Control Invoice Settled Successfully** | Tx `FnYW2myeYNE4TxKCCBmz...` | [View Settle Control Tx](https://testnet.nearblocks.io/txns/FnYW2myeYNE4TxKCCBmzDdLkyQxMkuh6Mg6wbFJfH39S) |
 
 ### 4.3 Key Separation & NEP-366 Signing Lifecycle
 Signing responsibilities and keys are strictly segregated:
@@ -140,7 +143,10 @@ The exported file includes an audit comment header:
 | `Status` | String | Settlement state: `PENDING` or `PAID`. |
 | `Settlement Asset` | String | Token received by contractor (`tUSDC (NEAR)` on testnet, 6 decimals). |
 | `Payer Chain` | String | Blockchain network used by the client (e.g. `Base`, `Arbitrum`, `Solana`). |
-| `NEAR Tx Hash` | String | On-chain settlement transaction hash on NEAR Protocol (`testnet.nearblocks.io`). |
+| `Token transfer tx` | String | On-chain NEP-141 token transfer receipt hash on NEAR Protocol (`testnet.nearblocks.io`). |
+| `Token transfer explorer URL` | URL | Full block explorer link to the verified token transfer (`testnet.nearblocks.io/txns/<hash>`). |
+| `NEAR Tx Hash` | String | Oracle settlement attestation transaction hash on NEAR Protocol (`testnet.nearblocks.io`). |
+| `Oracle explorer URL` | URL | Full block explorer link to the oracle settlement attestation (`testnet.nearblocks.io/txns/<hash>`). |
 | `Settled Date` | Date (YYYY-MM-DD) | Date funds were finalized and recorded on-chain. |
 | `Cross-chain leg` | String | Labeled status of deposit leg (`SIMULATED (No 1Click testnet)` in testnet mode). |
 | `NEAR Settlement leg` | String | Labeled status of NEAR settlement (`REAL (NEAR Testnet)`). |
@@ -164,11 +170,17 @@ How Settle sustains itself post-hackathon:
 
 ## 8. Honest Limitations
 
-- **1Click Testnet**: Cross-chain swaps on NEAR Intents are mainnet-only; all cross-chain deposits on testnet are simulated.
+- **1Click Testnet & Quoting**: Cross-chain swaps on NEAR Intents are mainnet-only. In testnet demonstration mode, the 1Click quote and deposit address are simulated (`SIMULATED`), because the 1Click swap API operates exclusively on mainnet assets and mainnet account IDs.
+- **Contract Account Full-Access Key**: The contract account (`settle-contract.testnet`) currently keeps a full-access key for rapid development, bug fixes, and contract upgrades during the hackathon evaluation. In production deployment, this key would be removed or locked under a multi-sig / DAO governance controller.
 - **Bridge Simulator Account**: In production mainnet, 1Click market makers deliver native USDC directly to the contractor. In testnet demonstration mode, simulated deposits are funded by a dedicated testnet account (`bridge.settle-relayer.testnet`), isolated from the relayer and oracle accounts.
 - **tUSDC Testnet Token & Minting Permissions**: `tusdc.settle-relayer.testnet` ("tUSDC", 6 decimals) is strictly a test token deployed on NEAR testnet for this hackathon demo; it has no real monetary value. Only the contract owner account (`settle-relayer.testnet`) has permission to call `mint()`. The bridge simulator uses this test token to transfer the exact invoice face value in tUSDC cents on testnet, verified via on-chain RPC lookup. No label claims mainnet USDC.
 - **Key Custody in Demo**: In the current testnet demonstration environment, the server assists in signing the freelancer's NEP-366 delegate action for evaluation convenience. In production mode, the freelancer's browser holds the function-call access key directly in client storage, ensuring the server never holds contractor keys.
-- **Contract Unit Testing Environment**: Native `cargo test` execution on Windows requires CMake and NASM for compiling the cryptographic backend (`aws-lc-sys` dependency of `near-sdk/unit-testing`). Contract WASM compilation targets `wasm32-unknown-unknown` without host C compiler dependencies, and contract business logic (oracle authorization, replay rejection, settlement transitions) is tested via the test harness in `tests/contract-integration.test.js` (`npm test`).
+- **Test Suite Structure**:
+  - `tests/contract-integration.test.js` is an in-memory JavaScript model and test harness of the smart contract's state and permission logic for rapid, zero-dependency offline test execution (`npm test`).
+  - Native Rust smart contract unit tests (`cargo test` in `contracts/settle`) run directly in CI on `ubuntu-latest` via GitHub Actions (`.github/workflows/test.yml`).
+- **Database Storage Engine**:
+  - On Node.js `>= 22.5.0`, Settle uses the native built-in `node:sqlite` engine for zero external native dependencies.
+  - On Node.js `18.x` and `20.x`, Settle seamlessly falls back to an isomorphic pure-JavaScript store to avoid requiring native C++ compilers (`node-gyp`, Visual Studio Build Tools, or Python).
 - **Relayer Gas Budget**: Daily gas cap (500 Tgas) protects the relayer account from balance exhaustion.
 - **Fiat Off-Ramps**: Payout is delivered in on-chain USDC on NEAR; contractors must use local P2P or exchanges for fiat bank off-ramps.
 - **Cryptographic Payer Requirement**: Clients must hold supported crypto assets on at least one supported network.
@@ -206,7 +218,7 @@ How Settle sustains itself post-hackathon:
 ## 10. Prerequisites & Quickstart
 
 ### Prerequisites
-- Node.js `>= 22.13.0` (tested on `v22.15.0`; enforced via `package.json` engines and `.nvmrc`)
+- Node.js `>= 18.0.0` (tested on Node `v20.20.0` and `v22.15.0`)
 - npm or pnpm
 - Rust and `cargo` (optional; only needed if recompiling the contract; precompiled WASM included)
 

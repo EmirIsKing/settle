@@ -89,7 +89,10 @@ export function exportAccountantCsv(freelancerId, db = null) {
     "Status",
     "Settlement Asset",
     "Payer Chain",
+    "Token transfer tx",
+    "Token transfer explorer URL",
     "NEAR Tx Hash",
+    "Oracle explorer URL",
     "Settled Date",
     "Cross-chain leg",
     "NEAR Settlement leg"
@@ -109,6 +112,16 @@ export function exportAccountantCsv(freelancerId, db = null) {
     const nearLeg = isRealNear ? "REAL (NEAR Testnet)" : "SIMULATED (offline mode)";
     const crossChainLeg = isOffline ? "SIMULATED (offline mode)" : "SIMULATED (No 1Click testnet)";
 
+    const tokenReceipt = inv.near_receipt_hash || "N/A";
+    const tokenExplorerUrl = isRealNear && inv.near_receipt_hash && !inv.near_receipt_hash.startsWith("sim_")
+      ? `https://testnet.nearblocks.io/txns/${inv.near_receipt_hash}`
+      : "N/A";
+
+    const oracleTx = inv.near_tx_hash || "N/A";
+    const oracleExplorerUrl = isRealNear && inv.near_tx_hash && !inv.near_tx_hash.startsWith("sim_")
+      ? `https://testnet.nearblocks.io/txns/${inv.near_tx_hash}`
+      : "N/A";
+
     return [
       inv.id,
       new Date(inv.created_at).toISOString().split("T")[0],
@@ -119,7 +132,10 @@ export function exportAccountantCsv(freelancerId, db = null) {
       inv.status,
       "tUSDC (NEAR)",
       inv.payer_chain || "N/A",
-      inv.near_tx_hash || "N/A",
+      tokenReceipt,
+      tokenExplorerUrl,
+      oracleTx,
+      oracleExplorerUrl,
       inv.settled_at ? new Date(inv.settled_at).toISOString().split("T")[0] : "N/A",
       crossChainLeg,
       nearLeg

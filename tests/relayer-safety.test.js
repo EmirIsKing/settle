@@ -336,7 +336,7 @@ describe("Settle Backend & Relayer Safety Tests", () => {
       `).run(Date.now(), inv.id);
 
       const csv = exportAccountantCsv("david.testnet", db);
-      assert.ok(csv.includes("Invoice ID,Date Created,Due Date,Client Name,Description,Amount (USD),Status,Settlement Asset,Payer Chain,NEAR Tx Hash,Settled Date,Cross-chain leg,NEAR Settlement leg"));
+      assert.ok(csv.includes("Invoice ID,Date Created,Due Date,Client Name,Description,Amount (USD),Status,Settlement Asset,Payer Chain,Token transfer tx,Token transfer explorer URL,NEAR Tx Hash,Oracle explorer URL,Settled Date,Cross-chain leg,NEAR Settlement leg"));
       assert.ok(csv.includes("Alpha Capital"));
       assert.ok(csv.includes("1200.00"));
       assert.ok(csv.includes("OFFLINE MODE"), "Header disclaimer must indicate OFFLINE MODE");
