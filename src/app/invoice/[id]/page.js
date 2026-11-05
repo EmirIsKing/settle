@@ -32,6 +32,7 @@ export default function InvoiceDetailsPage({ params }) {
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [clientRefund, setClientRefund] = useState("");
 
   // Settlement execution state
   const [paying, setPaying] = useState(false);
@@ -50,7 +51,7 @@ export default function InvoiceDetailsPage({ params }) {
     }
   };
 
-  const fetchQuote = async (asset) => {
+  const fetchQuote = async (asset, refundAddr) => {
     setQuoteLoading(true);
     try {
       const res = await fetch("/api/quote", {
@@ -59,6 +60,7 @@ export default function InvoiceDetailsPage({ params }) {
         body: JSON.stringify({
           invoiceId,
           originAsset: asset.assetId,
+          clientRefundAddress: refundAddr !== undefined ? refundAddr : clientRefund,
         }),
       });
       const data = await res.json();
@@ -268,7 +270,7 @@ export default function InvoiceDetailsPage({ params }) {
                 Payee
               </span>
               <p className="text-base font-bold text-white mt-1">
-                {invoice.freelancer_name || "Alex Chen Design Studio"}
+                {invoice.freelancer_name || invoice.freelancer_id}
               </p>
               <p className="text-xs text-zinc-400 font-mono mt-0.5">
                 {invoice.freelancer_id}
@@ -405,12 +407,40 @@ export default function InvoiceDetailsPage({ params }) {
                         </div>
                       </div>
 
+                      {/* Optional Client Refund Address input */}
+                      <div className="pt-3 border-t border-white/[0.06] space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                            Your Refund Address ({selectedAsset.chain})
+                          </label>
+                          <span className="text-[10px] text-zinc-500 font-medium">Optional in demo</span>
+                        </div>
+                        <input
+                          type="text"
+                          placeholder={selectedAsset.chain === "Solana" ? "e.g. Solana wallet address" : "e.g. 0x... (Your EVM address for return of funds)"}
+                          value={clientRefund}
+                          onChange={(e) => {
+                            setClientRefund(e.target.value);
+                            fetchQuote(selectedAsset, e.target.value);
+                          }}
+                          className="w-full bg-white/[0.04] px-3.5 py-2 text-xs font-mono border border-white/10 rounded-lg text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50"
+                        />
+                        <p className="text-[10px] text-zinc-500">
+                          1Click routes funds back to this address if network slippage exceeds tolerance.
+                        </p>
+                      </div>
+
                       {/* Deposit address */}
                       {quote.depositAddress && (
-                        <div className="pt-3 border-t border-white/[0.06] space-y-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                            Deposit Address ({selectedAsset.chain})
-                          </span>
+                        <div className="pt-2 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                              Deposit Address ({selectedAsset.chain})
+                            </span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 font-sans font-medium whitespace-nowrap">
+                              SIMULATED
+                            </span>
+                          </div>
                           <div className="flex items-center gap-2">
                             <input
                               readOnly
@@ -686,6 +716,17 @@ export default function InvoiceDetailsPage({ params }) {
                       </td>
                     </tr>
                     <tr>
+                      <td className="px-5 py-3 text-zinc-400 font-medium">Cross-Chain Deposit Address</td>
+                      <td className="px-5 py-3 font-mono text-zinc-200">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate max-w-xs">{invoice.deposit_address || quote?.depositAddress || "0x_simulated_deposit"}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 font-sans font-medium whitespace-nowrap">
+                            SIMULATED
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr>
                       <td className="px-5 py-3 text-zinc-400 font-medium">Payer Chain / Asset</td>
                       <td className="px-5 py-3 text-zinc-200">
                         {invoice.payer_chain ? `${invoice.payer_chain} (${invoice.payer_asset || "USDC"})` : "Base (USDC)"}
@@ -693,8 +734,13 @@ export default function InvoiceDetailsPage({ params }) {
                     </tr>
                     <tr>
                       <td className="px-5 py-3 text-zinc-400 font-medium">Correlation ID</td>
-                      <td className="px-5 py-3 font-mono text-zinc-400">
-                        {invoice.correlation_id || "corr_mock_testnet"}
+                      <td className="px-5 py-3 font-mono text-zinc-300">
+                        <div className="flex items-center gap-2">
+                          <span>{invoice.correlation_id || quote?.correlationId || "corr_simulated_testnet"}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 font-sans font-medium whitespace-nowrap">
+                            SIMULATED
+                          </span>
+                        </div>
                       </td>
                     </tr>
                   </tbody>

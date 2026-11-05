@@ -179,7 +179,7 @@ mod tests {
         let oracle: AccountId = "oracle.testnet".parse().unwrap();
         let freelancer: AccountId = "freelancer.testnet".parse().unwrap();
 
-        let mut context = get_context(freelancer.clone());
+        let context = get_context(freelancer.clone());
         testing_env!(context.build());
 
         let mut contract = SettleContract::new(oracle);

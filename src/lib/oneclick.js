@@ -17,15 +17,15 @@ export async function getOneClickQuote({
   originAsset,
   amountUsd,
   freelancerNearAccount,
-  refundTo = "0x0000000000000000000000000000000000000000",
+  refundTo,
   simulate = false
 }) {
   const targetUnits = Math.round(amountUsd * 1_000_000).toString(); // USDC 6 decimals
 
   // If simulation requested (or in offline test environment)
-  if (simulate) {
-    const mockDepositAddress = `0x_mock_deposit_${Date.now().toString(16)}`;
-    const mockCorrelationId = `corr_${Date.now()}`;
+  if (simulate || CONFIG.mode === "offline") {
+    const mockDepositAddress = `0x_simulated_deposit_${Date.now().toString(16)}`;
+    const mockCorrelationId = `corr_simulated_${Date.now()}`;
     return {
       correlationId: mockCorrelationId,
       timestamp: new Date().toISOString(),
@@ -38,9 +38,39 @@ export async function getOneClickQuote({
         amountOutFormatted: `${amountUsd.toFixed(2)} USDC`,
         amountOutUsd: amountUsd.toFixed(2),
         deadline: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-        timeEstimate: 45
+        timeEstimate: 45,
+        refundTo: refundTo || "0x_simulated_client_refund"
       }
     };
+  }
+
+  // Production path validations: No placeholder addresses allowed
+  if (!refundTo || refundTo.trim() === "" || refundTo === "0x0000000000000000000000000000000000000000") {
+    throw new Error("Client refund address (refundTo) is required for production 1Click swaps; zero or placeholder addresses are not permitted");
+  }
+  if (!freelancerNearAccount || freelancerNearAccount.trim() === "") {
+    throw new Error("Freelancer recipient account is required for 1Click swaps");
+  }
+
+  const payload = {
+    dry,
+    swapType: "EXACT_OUTPUT",
+    originAsset: originAsset || SUPPORTED_PAYER_ASSETS[0].assetId,
+    destinationAsset: NEAR_USDC_ASSET_ID,
+    amount: targetUnits,
+    recipient: freelancerNearAccount,
+    refundTo,
+    slippageTolerance: 100 // 1%
+  };
+
+  // Configure appFees if fee recipient is configured, otherwise omit (none)
+  if (CONFIG.oneClickFeeRecipient) {
+    payload.appFees = [
+      {
+        recipient: CONFIG.oneClickFeeRecipient,
+        fee: Number(CONFIG.oneClickFeeBps || 10)
+      }
+    ];
   }
 
   const headers = { "Content-Type": "application/json" };
@@ -52,16 +82,7 @@ export async function getOneClickQuote({
     const res = await fetch(`${CONFIG.oneClickApiUrl}/quote`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        dry,
-        swapType: "EXACT_OUTPUT",
-        originAsset: originAsset || SUPPORTED_PAYER_ASSETS[0].assetId,
-        destinationAsset: NEAR_USDC_ASSET_ID,
-        amount: targetUnits,
-        recipient: freelancerNearAccount,
-        refundTo,
-        slippageTolerance: 100 // 1%
-      })
+      body: JSON.stringify(payload)
     });
 
     if (!res.ok) {
@@ -72,13 +93,13 @@ export async function getOneClickQuote({
     return await res.json();
   } catch (err) {
     // If external network is unreachable, fallback to informative mock quote for local testnet testing
-    console.warn(`[1Click] Falling back to local quote simulation: ${err.message}`);
+    console.warn(`[1Click] Falling back to labeled quote simulation: ${err.message}`);
     return getOneClickQuote({
       dry,
       originAsset,
       amountUsd,
       freelancerNearAccount,
-      refundTo,
+      refundTo: refundTo || "0x_simulated_client_refund",
       simulate: true
     });
   }
@@ -89,14 +110,14 @@ export async function getOneClickQuote({
  * @param {string} depositAddress
  */
 export async function getDepositStatus(depositAddress) {
-  if (depositAddress.startsWith("0x_mock_deposit_")) {
+  if (depositAddress.startsWith("0x_simulated_") || depositAddress.startsWith("0x_mock_deposit_")) {
     return {
       status: "SUCCESS",
       swapDetails: {
         amountInFormatted: "150.00",
         amountOutFormatted: "150.00 USDC",
-        originChainTxHashes: [{ hash: `0x_origin_${depositAddress.slice(-8)}`, explorerUrl: `https://etherscan.io/tx/0x_origin_${depositAddress.slice(-8)}` }],
-        destinationChainTxHashes: [{ hash: `near_tx_${depositAddress.slice(-8)}`, explorerUrl: `https://testnet.nearblocks.io/txns/near_tx_${depositAddress.slice(-8)}` }]
+        originChainTxHashes: [{ hash: `0x_simulated_origin_${depositAddress.slice(-8)}`, explorerUrl: `https://etherscan.io/tx/0x_simulated_origin_${depositAddress.slice(-8)}` }],
+        destinationChainTxHashes: [{ hash: `near_tx_simulated_${depositAddress.slice(-8)}`, explorerUrl: `https://testnet.nearblocks.io/txns/near_tx_simulated_${depositAddress.slice(-8)}` }]
       }
     };
   }

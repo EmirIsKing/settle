@@ -489,3 +489,5 @@ export function getDb(customPath = null) {
   }
   return db;
 }
+
+export { JsDatabase, NativeDatabaseSync };

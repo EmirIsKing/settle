@@ -1,2 +1,5 @@
+[env]
+AWS_LC_SYS_PREBUILT_NASM = "1"
+
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "link-arg=-s", "--cfg", "near"]

@@ -13,7 +13,13 @@ async function seedDemoInvoices() {
 
   const db = getDb();
   const freelancerId = CONFIG.freelancerAccountId;
-  const freelancerName = "Alex Chen Design Studio";
+  const freelancerName = "Alex Chen Design Studio (Demo Payee)";
+
+  const dayMs = 86400000;
+  const datePast10 = new Date(Date.now() - 10 * dayMs).toISOString().split("T")[0];
+  const datePast5 = new Date(Date.now() - 5 * dayMs).toISOString().split("T")[0];
+  const dateFuture14 = new Date(Date.now() + 14 * dayMs).toISOString().split("T")[0];
+  const dateTomorrow = new Date(Date.now() + 1 * dayMs).toISOString().split("T")[0];
 
   const isTestnet = CONFIG.mode === "testnet" && CONFIG.freelancerPrivateKey && CONFIG.oraclePrivateKey;
 
@@ -27,7 +33,9 @@ async function seedDemoInvoices() {
   }
 
   async function recordOnChainIfTestnet(invoice) {
-    if (!isTestnet || !freelancerNear) return null;
+    if (!isTestnet || !freelancerNear) {
+      return `sim_tx_record_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    }
     try {
       const { signedDelegateAction } = await freelancerNear
         .transaction(freelancerId)
@@ -59,7 +67,7 @@ async function seedDemoInvoices() {
       return relayRes.transactionHash;
     } catch (err) {
       console.warn(`   [Notice: On-Chain Record] ${err.message}`);
-      return null;
+      return `sim_tx_record_${Date.now()}`;
     }
   }
 
@@ -76,7 +84,7 @@ async function seedDemoInvoices() {
     clientEmail: "billing@acme.com",
     description: "Full-Stack Web3 Application & UI Integration",
     amountUsd: 125.00,
-    dueDate: "2026-10-25",
+    dueDate: datePast10,
     db
   });
 
@@ -93,8 +101,8 @@ async function seedDemoInvoices() {
       newStatus: INVOICE_STATUS.PAID,
       nearReceiptHash: null, // triggers real executeBridgeTransfer + RPC verify + oracle settle
       correlationId: `corr_demo1_${Date.now()}`,
-      depositAddress: `0x_demo_deposit_base_${Date.now().toString(16)}`,
-      payerChainTx: `0x_base_tx_${Date.now().toString(16)}`,
+      depositAddress: `0x_simulated_deposit_base_${Date.now().toString(16)}`,
+      payerChainTx: `0x_simulated_base_tx_${Date.now().toString(16)}`,
       payerChain: "Base",
       payerAsset: "USDC",
       db
@@ -104,9 +112,9 @@ async function seedDemoInvoices() {
       invoiceId: id1,
       newStatus: INVOICE_STATUS.PAID,
       nearReceiptHash: `sim_rcpt_${Date.now()}`,
-      correlationId: `corr_demo1_${Date.now()}`,
-      depositAddress: `0x_demo_deposit_base_${Date.now().toString(16)}`,
-      payerChainTx: `0x_base_tx_${Date.now().toString(16)}`,
+      correlationId: `corr_simulated_demo1_${Date.now()}`,
+      depositAddress: `0x_simulated_deposit_base_${Date.now().toString(16)}`,
+      payerChainTx: `0x_simulated_base_tx_${Date.now().toString(16)}`,
       payerChain: "Base",
       payerAsset: "USDC",
       db
@@ -127,7 +135,7 @@ async function seedDemoInvoices() {
     clientEmail: "finance@consensys-horizon.io",
     description: "Smart Contract Security Audit & Access Control Review",
     amountUsd: 250.00,
-    dueDate: "2026-10-31",
+    dueDate: datePast5,
     db
   });
 
@@ -144,8 +152,8 @@ async function seedDemoInvoices() {
       newStatus: INVOICE_STATUS.PAID,
       nearReceiptHash: null,
       correlationId: `corr_demo2_${Date.now()}`,
-      depositAddress: `0x_demo_deposit_arb_${Date.now().toString(16)}`,
-      payerChainTx: `0x_arb_tx_${Date.now().toString(16)}`,
+      depositAddress: `0x_simulated_deposit_arb_${Date.now().toString(16)}`,
+      payerChainTx: `0x_simulated_arb_tx_${Date.now().toString(16)}`,
       payerChain: "Arbitrum",
       payerAsset: "USDC",
       db
@@ -155,9 +163,9 @@ async function seedDemoInvoices() {
       invoiceId: id2,
       newStatus: INVOICE_STATUS.PAID,
       nearReceiptHash: `sim_rcpt_2_${Date.now()}`,
-      correlationId: `corr_demo2_${Date.now()}`,
-      depositAddress: `0x_demo_deposit_arb_${Date.now().toString(16)}`,
-      payerChainTx: `0x_arb_tx_${Date.now().toString(16)}`,
+      correlationId: `corr_simulated_demo2_${Date.now()}`,
+      depositAddress: `0x_simulated_deposit_arb_${Date.now().toString(16)}`,
+      payerChainTx: `0x_simulated_arb_tx_${Date.now().toString(16)}`,
       payerChain: "Arbitrum",
       payerAsset: "USDC",
       db
@@ -178,7 +186,7 @@ async function seedDemoInvoices() {
     clientEmail: "accounts@hypermedia.dev",
     description: "Design System Architecture & React Component Library",
     amountUsd: 180.00,
-    dueDate: "2026-11-18",
+    dueDate: dateFuture14,
     db
   });
 
@@ -186,14 +194,13 @@ async function seedDemoInvoices() {
   if (tx3) {
     db.prepare("UPDATE invoices SET near_tx_hash = ? WHERE id = ?").run(tx3, id3);
   }
-  console.log(`   Status: PENDING | Due: 2026-11-18 | Awaiting Client Payment\n`);
+  console.log(`   Status: PENDING | Due: ${dateFuture14} | Awaiting Client Payment\n`);
 
   // -------------------------------------------------------------------------
   // Invoice 4: DUE SOON ($95.00) — REST API Backend & Webhook Engine
   // -------------------------------------------------------------------------
   const id4 = `inv_demo_duesoon_${Date.now().toString(36)}`;
   console.log(`[4/4] Seeding DUE SOON Invoice 4: ${id4}...`);
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split("T")[0];
   const inv4 = createInvoice({
     id: id4,
     freelancerId,
@@ -202,7 +209,7 @@ async function seedDemoInvoices() {
     clientEmail: "invoicing@stripe-uk.com",
     description: "REST API Backend & Webhook Reconciliation Engine",
     amountUsd: 95.00,
-    dueDate: tomorrow, // Due soon!
+    dueDate: dateTomorrow, // Relative: tomorrow!
     db
   });
 
@@ -210,7 +217,7 @@ async function seedDemoInvoices() {
   if (tx4) {
     db.prepare("UPDATE invoices SET near_tx_hash = ? WHERE id = ?").run(tx4, id4);
   }
-  console.log(`   Status: PENDING (DUE SOON: ${tomorrow}) | Awaiting Client Payment\n`);
+  console.log(`   Status: PENDING (DUE SOON: ${dateTomorrow}) | Awaiting Client Payment\n`);
 
   console.log("================================================================================");
   console.log("  DEMO SEED COMPLETED SUCCESSFULLY!");

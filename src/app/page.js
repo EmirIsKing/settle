@@ -14,7 +14,7 @@ export default function FreelancerDashboard() {
 
   // Form State
   const [formData, setFormData] = useState({
-    freelancerName: "Alex Chen Design Studio",
+    freelancerName: "",
     clientName: "",
     clientEmail: "",
     description: "",
@@ -55,7 +55,7 @@ export default function FreelancerDashboard() {
       if (data.success) {
         setShowCreateModal(false);
         setFormData({
-          freelancerName: "Alex Chen Design Studio",
+          freelancerName: "",
           clientName: "",
           clientEmail: "",
           description: "",

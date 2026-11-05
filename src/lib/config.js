@@ -60,6 +60,8 @@ export const CONFIG = {
   // 1Click API config
   oneClickApiUrl: process.env.ONECLICK_API_URL || "https://1click.chaindefuser.com/v0",
   oneClickApiKey: process.env.ONECLICK_API_KEY || "",
+  oneClickFeeRecipient: process.env.ONECLICK_FEE_RECIPIENT || "",
+  oneClickFeeBps: process.env.ONECLICK_FEE_BPS || "10",
 
   // Relayer Safety Limits (near-relayer-safety)
   allowedContractIds: [process.env.SETTLE_CONTRACT_ID || "settle-contract.testnet"],

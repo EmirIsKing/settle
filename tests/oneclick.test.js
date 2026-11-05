@@ -29,6 +29,53 @@ describe("3b: NEAR Intents 1Click Quoting & Status Polling", () => {
     assert.ok(quote.quote.deadline);
   });
 
+  test("production validation: rejects missing or zero-placeholder refund address", async () => {
+    // Mode offline defaults simulate, so explicitly test non-simulate path
+    await assert.rejects(
+      async () => {
+        await getOneClickQuote({
+          dry: true,
+          originAsset: SUPPORTED_PAYER_ASSETS[0].assetId,
+          amountUsd: 100.0,
+          freelancerNearAccount: "freelancer.testnet",
+          refundTo: "0x0000000000000000000000000000000000000000",
+          simulate: false
+        });
+      },
+      /zero or placeholder addresses are not permitted/i
+    );
+
+    await assert.rejects(
+      async () => {
+        await getOneClickQuote({
+          dry: true,
+          originAsset: SUPPORTED_PAYER_ASSETS[0].assetId,
+          amountUsd: 100.0,
+          freelancerNearAccount: "freelancer.testnet",
+          refundTo: "",
+          simulate: false
+        });
+      },
+      /Client refund address \(refundTo\) is required/i
+    );
+  });
+
+  test("production validation: rejects missing freelancer recipient account", async () => {
+    await assert.rejects(
+      async () => {
+        await getOneClickQuote({
+          dry: true,
+          originAsset: SUPPORTED_PAYER_ASSETS[0].assetId,
+          amountUsd: 100.0,
+          freelancerNearAccount: "",
+          refundTo: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+          simulate: false
+        });
+      },
+      /Freelancer recipient account is required/i
+    );
+  });
+
   test("tracks deposit status and provides block explorer links", async () => {
     const depositAddress = "0x_mock_deposit_abc123";
     const status = await getDepositStatus(depositAddress);
