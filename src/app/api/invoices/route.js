@@ -20,6 +20,7 @@ export async function POST(request) {
 
     const invoice = createInvoice({
       freelancerId,
+      freelancerName: body.freelancerName || "Alex Chen Design Studio",
       clientName: body.clientName,
       clientEmail: body.clientEmail || "",
       description: body.description,

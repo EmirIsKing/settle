@@ -11,7 +11,8 @@
     "build": "next build",
     "start": "next start",
     "test": "node --test tests/*.test.js && echo All relayer safety and reconciliation tests passed.",
-    "demo": "node scripts/demo-flow.js"
+    "demo": "node scripts/demo-flow.js",
+    "seed:demo": "node scripts/seed-demo.js"
   },
   "dependencies": {
     "lucide-react": "^1.16.0",

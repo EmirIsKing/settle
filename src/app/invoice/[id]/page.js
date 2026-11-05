@@ -10,11 +10,8 @@ import {
   Copy,
   Check,
   RefreshCw,
-  FileText,
   AlertCircle,
-  HelpCircle,
   ChevronRight,
-  Layers,
   ArrowLeft
 } from "lucide-react";
 import { SUPPORTED_PAYER_ASSETS } from "@/lib/assets";
@@ -27,7 +24,7 @@ export default function InvoiceDetailsPage({ params }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Tab State: "checkout" (client view) or "audit" (contractor/bookkeeper view)
+  // Tab State: "checkout" (client view - zero crypto jargon) or "audit" (accountant/bookkeeper view)
   const [activeTab, setActiveTab] = useState("checkout");
 
   // Payment Selection
@@ -39,7 +36,6 @@ export default function InvoiceDetailsPage({ params }) {
   // Settlement execution state
   const [paying, setPaying] = useState(false);
   const [settlementStep, setSettlementStep] = useState("");
-  const [settlementResult, setSettlementResult] = useState(null);
 
   const fetchInvoice = async () => {
     try {
@@ -94,13 +90,13 @@ export default function InvoiceDetailsPage({ params }) {
   const handleSimulatePayment = async () => {
     setPaying(true);
     try {
-      setSettlementStep("Simulating cross-chain deposit via NEAR Intents 1Click...");
+      setSettlementStep("Simulating cross-chain deposit...");
       await new Promise((r) => setTimeout(r, 600));
 
-      setSettlementStep("Verifying NEP-141 token receipt on NEAR RPC...");
+      setSettlementStep("Verifying token transfer on NEAR...");
       await new Promise((r) => setTimeout(r, 600));
 
-      setSettlementStep("Oracle signing settle_invoice on settle-contract.testnet...");
+      setSettlementStep("Recording settlement on-chain...");
       const res = await fetch("/api/pay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -113,8 +109,7 @@ export default function InvoiceDetailsPage({ params }) {
       const data = await res.json();
 
       if (data.success) {
-        setSettlementResult(data);
-        setSettlementStep("Settlement finalized and recorded on-chain!");
+        setSettlementStep("Payment settled successfully!");
         await new Promise((r) => setTimeout(r, 500));
         await fetchInvoice();
       } else {
@@ -168,6 +163,14 @@ export default function InvoiceDetailsPage({ params }) {
 
   const isPaid = invoice.status === "PAID";
   const isRealNear = isPaid && invoice.near_tx_hash && !invoice.near_tx_hash.startsWith("sim_");
+  const paidDateFormatted = invoice.settled_at
+    ? new Date(invoice.settled_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : invoice.updated_at
+    ? new Date(invoice.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "today";
+
+  const explorerReceiptHash = invoice.near_tx_hash || invoice.near_receipt_hash;
+  const payerChainName = invoice.payer_chain || selectedAsset.chain || "Base";
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -181,7 +184,7 @@ export default function InvoiceDetailsPage({ params }) {
           <span>Back to Invoices</span>
         </a>
 
-        {/* View Switcher: Client Checkout vs Accountant Audit View */}
+        {/* View Switcher: Client View vs Accountant Audit View */}
         <div className="flex items-center bg-black/40 p-1 rounded-xl border border-white/[0.06] w-fit">
           <button
             onClick={() => setActiveTab("checkout")}
@@ -191,7 +194,7 @@ export default function InvoiceDetailsPage({ params }) {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            Client Payment View
+            Invoice View
           </button>
           <button
             onClick={() => setActiveTab("audit")}
@@ -201,12 +204,12 @@ export default function InvoiceDetailsPage({ params }) {
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            Accountant Audit Trail
+            Accountant / Audit Trail
           </button>
         </div>
       </div>
 
-      {/* Main Invoice Container */}
+      {/* Main Invoice Card */}
       <div className="bg-[#11131A] rounded-2xl border border-white/[0.08] shadow-2xl overflow-hidden">
         {/* Status Header Strip */}
         <div
@@ -223,19 +226,19 @@ export default function InvoiceDetailsPage({ params }) {
             {isPaid ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                Settled & Paid
+                <span>Paid on {paidDateFormatted}</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
                 <Clock className="w-3.5 h-3.5 text-amber-400" />
-                Awaiting Payment
+                <span>Awaiting payment</span>
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-4 text-xs">
             <span className="text-zinc-400">
-              Ref: <code className="font-mono text-zinc-300">{invoice.id}</code>
+              Invoice <code className="font-mono text-zinc-300 font-semibold">{invoice.id}</code>
             </span>
             <span className="text-zinc-600">•</span>
             <span className="text-zinc-400">
@@ -244,93 +247,9 @@ export default function InvoiceDetailsPage({ params }) {
           </div>
         </div>
 
-        {/* Status Timeline */}
-        <div className="px-6 sm:px-8 py-5 border-b border-white/[0.06] bg-black/20">
-          <p className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider mb-3">
-            Settlement Lifecycle
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            {/* Step 1 */}
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">
-                ✓
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-white">1. Terms Signed</p>
-                <span className="text-[10px] text-emerald-400/80">NEP-366 Tamper-Proof</span>
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div className="flex items-center gap-2">
-              <div
-                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
-                  isPaid
-                    ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
-                    : "bg-white/[0.04] border-white/10 text-zinc-400"
-                }`}
-              >
-                {isPaid ? "✓" : "2"}
-              </div>
-              <div>
-                <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
-                  2. Cross-Chain Deposit
-                </p>
-                <span className="text-[10px] text-amber-400/80">SIMULATED (1Click)</span>
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div className="flex items-center gap-2">
-              <div
-                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
-                  isPaid
-                    ? isRealNear
-                      ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
-                      : "bg-amber-500/20 border-amber-500/40 text-amber-400"
-                    : "bg-white/[0.04] border-white/10 text-zinc-400"
-                }`}
-              >
-                {isPaid ? "✓" : "3"}
-              </div>
-              <div>
-                <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
-                  3. RPC Token Check
-                </p>
-                <span className={`text-[10px] ${isRealNear ? "text-emerald-400/80" : "text-amber-400/80"}`}>
-                  {isRealNear ? "REAL (NEAR Testnet)" : "SIMULATED (offline mode)"}
-                </span>
-              </div>
-            </div>
-
-            {/* Step 4 */}
-            <div className="flex items-center gap-2">
-              <div
-                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
-                  isPaid
-                    ? isRealNear
-                      ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
-                      : "bg-amber-500/20 border-amber-500/40 text-amber-400"
-                    : "bg-white/[0.04] border-white/10 text-zinc-400"
-                }`}
-              >
-                {isPaid ? "✓" : "4"}
-              </div>
-              <div>
-                <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
-                  4. Oracle Settle
-                </p>
-                <span className={`text-[10px] ${isRealNear ? "text-emerald-400/80" : "text-amber-400/80"}`}>
-                  {isRealNear ? "REAL (On-Chain Tx)" : "SIMULATED (offline mode)"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Invoice Body Content */}
+        {/* Invoice Body */}
         <div className="p-6 sm:p-8 space-y-8">
-          {/* Metadata Section */}
+          {/* Metadata Section: Billed To & Payee */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-6 border-b border-white/[0.06]">
             <div>
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
@@ -346,21 +265,21 @@ export default function InvoiceDetailsPage({ params }) {
 
             <div className="sm:text-right">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                Payee / Contractor
+                Payee
               </span>
-              <p className="text-base font-semibold text-white mt-1 font-mono">
-                {invoice.freelancer_id}
+              <p className="text-base font-bold text-white mt-1">
+                {invoice.freelancer_name || "Alex Chen Design Studio"}
               </p>
-              <p className="text-xs text-emerald-400 font-medium mt-0.5">
-                Direct tUSDC Settlement on NEAR
+              <p className="text-xs text-zinc-400 font-mono mt-0.5">
+                {invoice.freelancer_id}
               </p>
             </div>
           </div>
 
-          {/* Itemized Services Table */}
+          {/* Description of Work */}
           <div className="space-y-3">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              Itemized Services
+              Description
             </span>
             <div className="bg-black/25 rounded-xl p-4 border border-white/[0.06] flex items-center justify-between">
               <div className="space-y-1">
@@ -377,8 +296,8 @@ export default function InvoiceDetailsPage({ params }) {
           {/* Subtotal & Total */}
           <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
             <div>
-              <span className="text-xs text-zinc-400">Total Face Value</span>
-              <p className="text-[11px] text-zinc-500">Processing fee: $0.00 (Gas sponsored)</p>
+              <span className="text-xs text-zinc-400">Total Due</span>
+              <p className="text-[11px] text-zinc-500">Processing fee: $0.00</p>
             </div>
             <div className="text-right">
               <span className="text-3xl font-extrabold text-white tracking-tight">
@@ -388,7 +307,7 @@ export default function InvoiceDetailsPage({ params }) {
             </div>
           </div>
 
-          {/* TAB 1: CLIENT CHECKOUT VIEW */}
+          {/* TAB 1: CLIENT-FACING INVOICE VIEW (ZERO CRYPTO JARGON) */}
           {activeTab === "checkout" && (
             <div className="pt-4 space-y-6">
               {isPaid ? (
@@ -399,27 +318,26 @@ export default function InvoiceDetailsPage({ params }) {
                     <span>Payment Confirmed & Settled</span>
                   </div>
                   <p className="text-xs text-zinc-300 leading-relaxed">
-                    This invoice was fully settled via {invoice.payer_chain || "Base"} (
-                    {invoice.payer_asset || "USDC"}). The contractor received tUSDC on NEAR testnet without paying any transaction gas fees.
+                    Simulated {payerChainName} payment; real tUSDC transfer recorded on NEAR testnet. The contractor received tUSDC without paying any transaction gas fees.
                   </p>
 
                   <div className="pt-2 flex flex-wrap gap-3 text-xs">
-                    {invoice.near_tx_hash && !invoice.near_tx_hash.startsWith("sim_") && (
+                    {explorerReceiptHash && !explorerReceiptHash.startsWith("sim_") && (
                       <a
-                        href={`https://testnet.nearblocks.io/txns/${invoice.near_tx_hash}`}
+                        href={`https://testnet.nearblocks.io/txns/${explorerReceiptHash}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 transition shadow-sm font-medium"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 transition shadow-sm font-semibold"
                       >
-                        <span>View Settlement on NEAR Explorer</span>
+                        <span>View Transaction Receipt</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     )}
                     <button
                       onClick={() => setActiveTab("audit")}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 border border-white/10 transition font-medium"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 border border-white/10 transition font-medium"
                     >
-                      <span>View Full Audit Ledger</span>
+                      <span>View Audit Trail</span>
                       <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
                     </button>
                   </div>
@@ -429,10 +347,10 @@ export default function InvoiceDetailsPage({ params }) {
                 <div className="space-y-6">
                   <div>
                     <h3 className="text-base font-bold text-white tracking-tight">
-                      Select Payment Currency
+                      Select Payment Option
                     </h3>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Pay from whichever chain you already hold funds on. NEAR Intents will automatically deliver USDC to the contractor.
+                      Choose your preferred network. The contractor receives USD-equivalent stablecoins automatically.
                     </p>
                   </div>
 
@@ -463,73 +381,63 @@ export default function InvoiceDetailsPage({ params }) {
                     })}
                   </div>
 
-                  {/* Quote Box & Payment Simulator */}
+                  {/* Quote Breakdown & Payment Action */}
                   {quoteLoading ? (
                     <div className="p-8 bg-black/25 rounded-xl border border-white/[0.06] text-center text-xs text-zinc-400 flex items-center justify-center gap-2">
                       <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" />
-                      <span>Fetching live 1Click quote...</span>
+                      <span>Loading current exchange rate...</span>
                     </div>
                   ) : quote ? (
                     <div className="bg-black/30 rounded-xl p-5 border border-white/[0.08] space-y-4">
-                      {/* Quote breakdown */}
+                      {/* Quote Breakdown */}
                       <div className="space-y-2 text-xs">
                         <div className="flex items-center justify-between">
-                          <span className="text-zinc-400">You Send (Live 1Click Quote):</span>
+                          <span className="text-zinc-400">Amount to send:</span>
                           <span className="font-bold text-white font-mono text-sm">
                             {quote.amountInFormatted} {selectedAsset.symbol}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-zinc-400">Contractor Receives:</span>
+                          <span className="text-zinc-400">Payee receives:</span>
                           <span className="font-bold text-emerald-400 font-mono text-sm">
-                            ${invoice.amount_usd.toFixed(2)} tUSDC (NEAR)
+                            ${invoice.amount_usd.toFixed(2)} USD
                           </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-zinc-400">Cross-Chain Provider:</span>
-                          <span className="text-zinc-300 font-medium">NEAR Intents 1Click</span>
                         </div>
                       </div>
 
                       {/* Deposit address */}
-                      <div className="pt-3 border-t border-white/[0.06] space-y-2">
-                        <div className="flex items-center justify-between">
+                      {quote.depositAddress && (
+                        <div className="pt-3 border-t border-white/[0.06] space-y-2">
                           <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                            1Click Deposit Address ({selectedAsset.chain})
+                            Deposit Address ({selectedAsset.chain})
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono">
-                            SIMULATED in Testnet Mode
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <input
+                              readOnly
+                              value={quote.depositAddress}
+                              className="w-full bg-white/[0.04] px-3.5 py-2 text-xs font-mono border border-white/10 rounded-lg text-zinc-300 select-all focus:outline-none"
+                            />
+                            <button
+                              onClick={copyDeposit}
+                              className="shrink-0 px-3 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-xs font-medium text-white transition flex items-center gap-1"
+                            >
+                              {copied ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  <span className="text-emerald-400">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            readOnly
-                            value={quote.depositAddress}
-                            className="w-full bg-white/[0.04] px-3.5 py-2 text-xs font-mono border border-white/10 rounded-lg text-zinc-300 select-all focus:outline-none"
-                          />
-                          <button
-                            onClick={copyDeposit}
-                            className="shrink-0 px-3 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 rounded-lg text-xs font-medium text-white transition flex items-center gap-1"
-                          >
-                            {copied ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                <span className="text-emerald-400">Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5 text-zinc-400" />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-zinc-400 leading-relaxed">
-                          1Click rates are queried live via API. Because 1Click does not operate on testnets, clicking below simulates the client deposit and triggers the real NEAR testnet settlement.
-                        </p>
-                      </div>
+                      )}
 
-                      {/* Submit / Trigger Payment */}
+                      {/* Submit / Pay Button */}
                       <div className="pt-2">
                         <button
                           onClick={handleSimulatePayment}
@@ -539,16 +447,21 @@ export default function InvoiceDetailsPage({ params }) {
                           {paying ? (
                             <>
                               <RefreshCw className="w-4 h-4 animate-spin text-zinc-950" />
-                              <span>{settlementStep || "Processing Settlement..."}</span>
+                              <span>{settlementStep || "Processing Payment..."}</span>
                             </>
                           ) : (
                             <>
-                              <span>Simulate Client Payment (${invoice.amount_usd.toFixed(2)} USD)</span>
+                              <span>Pay Invoice (${invoice.amount_usd.toFixed(2)} USD)</span>
                               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                             </>
                           )}
                         </button>
                       </div>
+
+                      {/* Small, honest note when cross-chain leg is simulated */}
+                      <p className="text-[11px] text-zinc-500 text-center pt-1">
+                        Note: Cross-chain deposit is simulated for testnet demonstration; payment settlement is recorded on NEAR testnet.
+                      </p>
                     </div>
                   ) : null}
                 </div>
@@ -556,16 +469,17 @@ export default function InvoiceDetailsPage({ params }) {
             </div>
           )}
 
-          {/* TAB 2: ACCOUNTANT AUDIT TRAIL */}
+          {/* TAB 2: ACCOUNTANT / AUDIT TRAIL TAB */}
           {activeTab === "audit" && (
             <div className="pt-4 space-y-6">
+              {/* Header */}
               <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
                 <div>
                   <h3 className="text-base font-bold text-white tracking-tight">
-                    Audit & Cryptographic Ledger
+                    Accountant & Audit Ledger
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Immutable verification records suitable for tax and bookkeeping reconciliation.
+                    Immutable verification records and transaction hashes for bookkeeping.
                   </p>
                 </div>
                 <a
@@ -574,6 +488,90 @@ export default function InvoiceDetailsPage({ params }) {
                 >
                   <span>Download Ledger CSV</span>
                 </a>
+              </div>
+
+              {/* 4-Step Settlement Lifecycle (Moved to Audit Tab) */}
+              <div className="p-5 rounded-xl border border-white/[0.08] bg-black/30 space-y-3">
+                <p className="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">
+                  Settlement Lifecycle
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  {/* Step 1 */}
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">
+                      ✓
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-white">Terms signed</p>
+                      <span className="text-[10px] text-emerald-400/80 font-medium">REAL (Tamper-Proof)</span>
+                    </div>
+                  </div>
+
+                  {/* Step 2 */}
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
+                        isPaid
+                          ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                          : "bg-white/[0.04] border-white/10 text-zinc-400"
+                      }`}
+                    >
+                      {isPaid ? "✓" : "2"}
+                    </div>
+                    <div>
+                      <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
+                        Payment received
+                      </p>
+                      <span className="text-[10px] text-amber-400/90 font-medium">SIMULATED (1Click)</span>
+                    </div>
+                  </div>
+
+                  {/* Step 3 */}
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
+                        isPaid
+                          ? isRealNear
+                            ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                            : "bg-amber-500/20 border-amber-500/40 text-amber-400"
+                          : "bg-white/[0.04] border-white/10 text-zinc-400"
+                      }`}
+                    >
+                      {isPaid ? "✓" : "3"}
+                    </div>
+                    <div>
+                      <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
+                        Verified on NEAR
+                      </p>
+                      <span className={`text-[10px] font-medium ${isRealNear ? "text-emerald-400/80" : "text-amber-400/80"}`}>
+                        {isRealNear ? "REAL (RPC Check)" : "SIMULATED (offline mode)"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Step 4 */}
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
+                        isPaid
+                          ? isRealNear
+                            ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                            : "bg-amber-500/20 border-amber-500/40 text-amber-400"
+                          : "bg-white/[0.04] border-white/10 text-zinc-400"
+                      }`}
+                    >
+                      {isPaid ? "✓" : "4"}
+                    </div>
+                    <div>
+                      <p className={`text-xs font-semibold ${isPaid ? "text-white" : "text-zinc-400"}`}>
+                        Recorded on-chain
+                      </p>
+                      <span className={`text-[10px] font-medium ${isRealNear ? "text-emerald-400/80" : "text-amber-400/80"}`}>
+                        {isRealNear ? "REAL (NEAR Testnet)" : "SIMULATED (offline mode)"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Technical Audit Table */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, ArrowUpRight, Download, CheckCircle2, Clock, ShieldCheck, Copy, Check, ExternalLink, Search, RefreshCw } from "lucide-react";
+import { Plus, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Copy, Check, ExternalLink, Search, RefreshCw } from "lucide-react";
 
 export default function FreelancerDashboard() {
   const [invoices, setInvoices] = useState([]);
@@ -14,6 +14,7 @@ export default function FreelancerDashboard() {
 
   // Form State
   const [formData, setFormData] = useState({
+    freelancerName: "Alex Chen Design Studio",
     clientName: "",
     clientEmail: "",
     description: "",
@@ -54,6 +55,7 @@ export default function FreelancerDashboard() {
       if (data.success) {
         setShowCreateModal(false);
         setFormData({
+          freelancerName: "Alex Chen Design Studio",
           clientName: "",
           clientEmail: "",
           description: "",
@@ -107,8 +109,8 @@ export default function FreelancerDashboard() {
         <div className="space-y-2 relative z-10 max-w-2xl">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Live NEAR Testnet Rails
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              NEAR Testnet (tUSDC)
             </span>
             <span className="text-zinc-500 text-xs">•</span>
             <span className="text-zinc-400 text-xs font-mono">{freelancerId}</span>
@@ -121,14 +123,7 @@ export default function FreelancerDashboard() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 relative z-10">
-          <a
-            href={`/api/export?freelancerId=${freelancerId}`}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 text-sm font-medium transition shadow-sm"
-          >
-            <Download className="w-4 h-4 text-zinc-400" />
-            <span>Export CSV</span>
-          </a>
+        <div className="flex items-center gap-3 relative z-10">
           <button
             onClick={() => setShowCreateModal(true)}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm transition shadow-lg shadow-emerald-500/10"
@@ -145,7 +140,7 @@ export default function FreelancerDashboard() {
         <div className="bg-[#11131A] p-5 rounded-xl border border-white/[0.07] shadow-sm space-y-2">
           <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Total Settled</span>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-white tracking-tight">${totalSettled.toFixed(2)}</span>
+            <span className="text-3xl font-bold text-white tracking-tight">{totalSettled.toFixed(2)}</span>
             <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wide">tUSDC</span>
           </div>
           <p className="text-xs text-zinc-500">Delivered directly to contractor on NEAR</p>
@@ -165,8 +160,7 @@ export default function FreelancerDashboard() {
         <div className="bg-[#11131A] p-5 rounded-xl border border-white/[0.07] shadow-sm space-y-2">
           <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Contractor Gas Incurred</span>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-emerald-400 tracking-tight">$0.00</span>
-            <span className="text-xs font-medium text-zinc-400">0 NEAR</span>
+            <span className="text-3xl font-bold text-emerald-400 tracking-tight">0 NEAR</span>
           </div>
           <p className="text-xs text-zinc-500">100% sponsored via NEP-366 relayer</p>
         </div>
@@ -251,17 +245,17 @@ export default function FreelancerDashboard() {
                 <tr>
                   <th className="px-5 py-3.5">Invoice #</th>
                   <th className="px-5 py-3.5">Client & Service</th>
-                  <th className="px-5 py-3.5">Due Date</th>
-                  <th className="px-5 py-3.5">Amount (USD)</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Due Date</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Amount</th>
                   <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Verification</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Verification</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.04]">
                 {filteredInvoices.map((inv) => (
                   <tr key={inv.id} className="hover:bg-white/[0.02] transition">
-                    <td className="px-5 py-4 font-mono text-xs font-medium text-white">
+                    <td className="px-5 py-4 font-mono text-xs font-medium text-white whitespace-nowrap">
                       <a href={`/invoice/${inv.id}`} className="hover:text-emerald-400 transition">
                         {inv.id}
                       </a>
@@ -270,13 +264,13 @@ export default function FreelancerDashboard() {
                       <p className="font-medium text-white text-sm">{inv.client_name}</p>
                       <p className="text-xs text-zinc-400 truncate max-w-xs">{inv.description}</p>
                     </td>
-                    <td className="px-5 py-4 text-xs text-zinc-400">
+                    <td className="px-5 py-4 text-xs text-zinc-400 whitespace-nowrap">
                       {inv.due_date}
                     </td>
-                    <td className="px-5 py-4 font-bold text-white text-sm">
-                      ${inv.amount_usd.toFixed(2)}
+                    <td className="px-5 py-4 font-bold text-white text-sm whitespace-nowrap">
+                      {inv.amount_usd.toFixed(2)} tUSDC
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-4 whitespace-nowrap">
                       {inv.status === "PAID" ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -289,12 +283,12 @@ export default function FreelancerDashboard() {
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-4 whitespace-nowrap">
                       {inv.status === "PAID" ? (
-                        <div className="flex flex-col gap-1 text-[11px]">
+                        <div className="flex flex-col gap-1 text-[11px] whitespace-nowrap">
                           {inv.near_tx_hash && !inv.near_tx_hash.startsWith("sim_") ? (
                             <>
-                              <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                              <span className="inline-flex items-center gap-1 text-emerald-400 font-medium whitespace-nowrap">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                                 REAL (NEAR Testnet)
                               </span>
@@ -309,19 +303,19 @@ export default function FreelancerDashboard() {
                               </a>
                             </>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
+                            <span className="inline-flex items-center gap-1 text-amber-300 font-medium whitespace-nowrap">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                               SIMULATED (offline mode)
                             </span>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[11px] text-zinc-500 font-medium">
+                        <span className="text-[11px] text-zinc-500 font-medium whitespace-nowrap">
                           SIMULATED Deposit leg
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-right space-x-2">
+                    <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
                       <button
                         onClick={() => copyLink(inv.id)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-white/10 hover:bg-white/[0.06] text-zinc-300 transition"
@@ -377,6 +371,20 @@ export default function FreelancerDashboard() {
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  Your Name / Business Name (Payee)
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Alex Chen Design Studio"
+                  value={formData.freelancerName}
+                  onChange={(e) => setFormData({ ...formData, freelancerName: e.target.value })}
+                  className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
                   Client / Company Name
                 </label>
                 <input
@@ -404,12 +412,12 @@ export default function FreelancerDashboard() {
 
               <div>
                 <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Line Items / Description of Services
+                  Description
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Smart Contract Security Audit & Front-end Integration"
+                  placeholder="e.g. Smart Contract Security Audit & Frontend Integration"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
@@ -449,15 +457,19 @@ export default function FreelancerDashboard() {
                 </div>
               </div>
 
-              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-zinc-300 space-y-1">
-                <div className="flex items-center gap-1.5 text-amber-400 font-semibold text-xs">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Demo Mode Signing Notice</span>
-                </div>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
+              {/* Collapsed One-Line Demo Signing Notice */}
+              <details className="group p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-zinc-300">
+                <summary className="flex items-center justify-between cursor-pointer text-xs font-semibold text-amber-400 select-none">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Demo mode signing notice (click to expand)</span>
+                  </span>
+                  <span className="text-[10px] text-zinc-400 group-open:rotate-180 transition">▼</span>
+                </summary>
+                <p className="text-[11px] text-zinc-400 leading-relaxed mt-2 pt-2 border-t border-amber-500/15">
                   In this testnet demo, terms are signed using the server-assisted testnet key (<code className="text-zinc-300 font-mono">settle-freelancer.testnet</code>) and relayed gasless to <code className="text-zinc-300">settle-contract.testnet</code>. In production, terms are signed client-side via a browser-held function-call access key with zero server custody.
                 </p>
-              </div>
+              </details>
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button

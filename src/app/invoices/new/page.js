@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, ArrowLeft, RefreshCw, FileText, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
 
 export default function NewInvoicePage() {
   const router = useRouter();
   const freelancerId = "settle-freelancer.testnet";
 
   const [formData, setFormData] = useState({
+    freelancerName: "Alex Chen Design Studio",
     clientName: "Acme International Ltd",
     clientEmail: "billing@acme.com",
     description: "Full-Stack Web3 Integration & UI Sprint",
@@ -67,6 +68,20 @@ export default function NewInvoicePage() {
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div>
               <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                Your Name / Business Name (Payee)
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Alex Chen Design Studio"
+                value={formData.freelancerName}
+                onChange={(e) => setFormData({ ...formData, freelancerName: e.target.value })}
+                className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
                 Client / Company Name
               </label>
               <input
@@ -94,7 +109,7 @@ export default function NewInvoicePage() {
 
             <div>
               <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                Line Items / Description of Work
+                Description
               </label>
               <textarea
                 rows={3}
@@ -139,16 +154,19 @@ export default function NewInvoicePage() {
               </div>
             </div>
 
-            {/* Cryptographic Terms Notice */}
-            <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-1">
-              <div className="flex items-center gap-1.5 text-amber-400 font-semibold text-xs">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Demo Mode Signing Notice</span>
-              </div>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
+            {/* Collapsed One-Line Demo Signing Notice */}
+            <details className="group p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-zinc-300">
+              <summary className="flex items-center justify-between cursor-pointer text-xs font-semibold text-amber-400 select-none">
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Demo mode signing notice (click to expand)</span>
+                </span>
+                <span className="text-[10px] text-zinc-400 group-open:rotate-180 transition">▼</span>
+              </summary>
+              <p className="text-[11px] text-zinc-400 leading-relaxed mt-2 pt-2 border-t border-amber-500/15">
                 In this testnet demo, terms are signed using the server-assisted testnet key (<code className="text-zinc-300 font-mono">settle-freelancer.testnet</code>) and relayed gasless to <code className="text-zinc-300">settle-contract.testnet</code>. In production mode, terms are signed client-side via a browser-held function-call access key with zero server custody.
               </p>
-            </div>
+            </details>
 
             <button
               type="submit"
@@ -165,18 +183,24 @@ export default function NewInvoicePage() {
         <div className="lg:col-span-5 space-y-4">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span className="font-semibold uppercase tracking-wider">Live Client Preview</span>
-            <span className="text-[10px] bg-white/[0.06] px-2 py-0.5 rounded text-zinc-400">Simulated View</span>
+            <span className="text-[10px] bg-white/[0.06] px-2 py-0.5 rounded text-zinc-400">Preview</span>
           </div>
 
           <div className="bg-[#141721] rounded-2xl border border-white/[0.08] p-5 shadow-lg space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
               <span className="font-mono text-xs text-zinc-500">inv_preview_#</span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                Awaiting Payment
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 font-medium">
+                Awaiting payment
               </span>
             </div>
 
             <div className="space-y-1">
+              <span className="text-[10px] uppercase text-zinc-500 font-semibold tracking-wider">Payee</span>
+              <p className="text-sm font-bold text-white">{formData.freelancerName || "Alex Chen Design Studio"}</p>
+              <p className="text-xs text-zinc-500 font-mono">{freelancerId}</p>
+            </div>
+
+            <div className="space-y-1 pt-1 border-t border-white/[0.04]">
               <span className="text-[10px] uppercase text-zinc-500 font-semibold tracking-wider">Billed To</span>
               <p className="text-sm font-bold text-white">{formData.clientName || "Client Name"}</p>
               {formData.clientEmail && (
@@ -185,13 +209,13 @@ export default function NewInvoicePage() {
             </div>
 
             <div className="p-3 bg-black/20 rounded-xl border border-white/[0.04] space-y-1">
-              <span className="text-[10px] uppercase text-zinc-500 font-semibold tracking-wider">Deliverable</span>
+              <span className="text-[10px] uppercase text-zinc-500 font-semibold tracking-wider">Description</span>
               <p className="text-xs text-zinc-200">{formData.description || "Project description"}</p>
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
               <div>
-                <span className="text-xs text-zinc-400">Total Billed</span>
+                <span className="text-xs text-zinc-400">Total Due</span>
                 <p className="text-2xl font-bold text-white">${amountNumber.toFixed(2)} <span className="text-xs font-normal text-zinc-400">USD</span></p>
               </div>
               <div className="text-right">
@@ -202,7 +226,7 @@ export default function NewInvoicePage() {
 
             <div className="pt-2">
               <div className="w-full py-2 px-3 rounded-lg bg-white/[0.04] text-center text-[11px] text-zinc-400 border border-white/[0.06]">
-                Client can pay with USDC (Base/Arb), ETH, or SOL
+                Client can pay with USDC, ETH, or SOL across networks
               </div>
             </div>
           </div>

@@ -8,3 +8,4 @@ if (major < 22 || (major === 22 && minor < 13)) {
 const nextConfig = {};
 
 export default nextConfig;
+

@@ -5,6 +5,7 @@ import { CONFIG } from "./config.js";
 export function createInvoice({
   id = null,
   freelancerId,
+  freelancerName = "Alex Chen Design Studio",
   clientName,
   clientEmail = "",
   description,
@@ -23,14 +24,15 @@ export function createInvoice({
 
   const stmt = database.prepare(`
     INSERT INTO invoices (
-      id, freelancer_id, client_name, client_email, description,
+      id, freelancer_id, freelancer_name, client_name, client_email, description,
       amount_usd, due_date, status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
   `);
 
   stmt.run(
     invoiceId,
     freelancerId,
+    freelancerName || "Alex Chen Design Studio",
     clientName,
     clientEmail,
     description || "Professional Services",

@@ -26,6 +26,7 @@ export function getDb(customPath = null) {
     CREATE TABLE IF NOT EXISTS invoices (
       id TEXT PRIMARY KEY,
       freelancer_id TEXT NOT NULL,
+      freelancer_name TEXT,
       client_name TEXT NOT NULL,
       client_email TEXT,
       description TEXT NOT NULL,
@@ -84,6 +85,11 @@ export function getDb(customPath = null) {
 
   try {
     db.exec(`ALTER TABLE invoices ADD COLUMN near_receipt_hash TEXT;`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec(`ALTER TABLE invoices ADD COLUMN freelancer_name TEXT;`);
   } catch {
     // Column already exists
   }
