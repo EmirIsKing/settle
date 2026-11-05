@@ -18,12 +18,13 @@ export async function getOneClickQuote({
   amountUsd,
   freelancerNearAccount,
   refundTo,
-  simulate = false
+  simulate
 }) {
   const targetUnits = Math.round(amountUsd * 1_000_000).toString(); // USDC 6 decimals
 
-  // If simulation requested (or in offline test environment)
-  if (simulate || CONFIG.mode === "offline") {
+  // If simulation requested (or in offline test environment when simulate is not explicitly set to false)
+  const shouldSimulate = simulate !== undefined ? Boolean(simulate) : (CONFIG.mode === "offline");
+  if (shouldSimulate) {
     const mockDepositAddress = `0x_simulated_deposit_${Date.now().toString(16)}`;
     const mockCorrelationId = `corr_simulated_${Date.now()}`;
     return {

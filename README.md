@@ -225,7 +225,7 @@ How Settle sustains itself post-hackathon:
 ## 10. Prerequisites & Quickstart
 
 ### Prerequisites
-- Node.js `>= 18.0.0` (tested on Node `v20.20.0` and `v22.15.0`)
+- Node.js `>= 18.0.0` (Node 22 is recommended; on Node 20 the persistent store operates via the isomorphic pure-JS fallback).
 - npm or pnpm
 - Rust and `cargo` (optional; only needed if recompiling the contract; precompiled WASM included)
 

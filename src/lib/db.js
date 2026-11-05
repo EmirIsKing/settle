@@ -5,6 +5,16 @@ import { CONFIG } from "./config.js";
 
 const require = createRequire(import.meta.url);
 
+// Suppress only the experimental SQLite warning so build and test logs aren't flooded, without hiding real errors or other warnings
+if (typeof process !== "undefined" && typeof process.emitWarning === "function") {
+  const originalEmitWarning = process.emitWarning;
+  process.emitWarning = (warning, ...args) => {
+    if (typeof warning === "string" && warning.includes("SQLite is an experimental feature")) return;
+    if (warning && warning.message && warning.message.includes("SQLite is an experimental feature")) return;
+    return originalEmitWarning.call(process, warning, ...args);
+  };
+}
+
 let NativeDatabaseSync = null;
 try {
   NativeDatabaseSync = require("node:sqlite").DatabaseSync;
