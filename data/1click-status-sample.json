@@ -1,0 +1,7 @@
+{
+  "message": "Deposit address 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 not found",
+  "error": "Not Found",
+  "statusCode": 404,
+  "timestamp": "2026-11-06T07:51:37.377Z",
+  "path": "/v0/status?depositAddress=0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"
+}

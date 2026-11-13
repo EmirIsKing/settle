@@ -1,497 +1,462 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Plus, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Copy, Check, ExternalLink, Search, RefreshCw } from "lucide-react";
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
+  Shield,
+  Zap,
+  Globe,
+  Lock,
+  ArrowUpRight,
+  TrendingUp,
+  CheckCircle2,
+  RefreshCw,
+  Sparkles
+} from "lucide-react";
+import { getQrModules } from "@/lib/qrcode";
 
-export default function FreelancerDashboard() {
-  const [invoices, setInvoices] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [copiedId, setCopiedId] = useState(null);
-  const [filter, setFilter] = useState("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [creating, setCreating] = useState(false);
+export default function LandingPage() {
+  const [copiedTx, setCopiedTx] = useState(false);
 
-  // Form State
-  const [formData, setFormData] = useState({
-    freelancerName: "",
-    clientName: "",
-    clientEmail: "",
-    description: "",
-    amountUsd: "150.00",
-    dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-  });
-
-  const freelancerId = "settle-freelancer.testnet";
-
-  const loadInvoices = async () => {
+  const sampleAddress = "0x71C9482b4B892c9fA441d8e18B3746d8847149b2";
+  const qrData = React.useMemo(() => {
     try {
-      const res = await fetch(`/api/invoices?freelancerId=${freelancerId}`);
-      const data = await res.json();
-      if (data.invoices) {
-        setInvoices(data.invoices);
-      }
-    } catch (err) {
-      console.error("Failed to load invoices", err);
-    } finally {
-      setLoading(false);
+      return getQrModules(sampleAddress);
+    } catch {
+      return null;
     }
+  }, [sampleAddress]);
+
+  const handleCopyTx = () => {
+    navigator.clipboard?.writeText("9k2pXy41faZ8tM19bQdE2vL4mP8sT9n");
+    setCopiedTx(true);
+    setTimeout(() => setCopiedTx(false), 2000);
   };
-
-  useEffect(() => {
-    loadInvoices();
-  }, []);
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    setCreating(true);
-    try {
-      const res = await fetch("/api/invoices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, freelancerId }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setShowCreateModal(false);
-        setFormData({
-          freelancerName: "",
-          clientName: "",
-          clientEmail: "",
-          description: "",
-          amountUsd: "150.00",
-          dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-        });
-        await loadInvoices();
-      } else {
-        alert("Creation failed: " + (data.error || "Unknown error"));
-      }
-    } catch (err) {
-      alert("Error creating invoice: " + err.message);
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const copyLink = (id) => {
-    const url = `${window.location.origin}/invoice/${id}`;
-    navigator.clipboard.writeText(url);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const filteredInvoices = invoices.filter((inv) => {
-    if (filter === "PAID" && inv.status !== "PAID") return false;
-    if (filter === "PENDING" && inv.status !== "PENDING") return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        inv.id.toLowerCase().includes(q) ||
-        inv.client_name.toLowerCase().includes(q) ||
-        (inv.description && inv.description.toLowerCase().includes(q))
-      );
-    }
-    return true;
-  });
-
-  const totalSettled = invoices
-    .filter((i) => i.status === "PAID")
-    .reduce((acc, i) => acc + i.amount_usd, 0);
-  const pendingCount = invoices.filter((i) => i.status === "PENDING").length;
 
   return (
-    <div className="space-y-8">
-      {/* Top Banner & Primary Action */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-[#11131A] p-6 sm:p-8 rounded-2xl border border-white/[0.08] shadow-xl relative overflow-hidden">
-        {/* Subtle background ambient mesh */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
+    <div className="space-y-16 sm:space-y-24 py-2 sm:py-6 w-full max-w-full min-w-0">
+      
+      {/* ===================================================================
+          1. HERO SECTION: LIGHT EMBOSSED 3D FEEL WITH FLOATING PHONE & ORBITING BADGES
+          =================================================================== */}
+      <section className="relative min-w-0 pt-4 pb-8 sm:pb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center min-w-0">
+          
+          {/* Left Column: Headline & Action */}
+          <div className="lg:col-span-7 space-y-6 min-w-0">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 bg-white/90 border border-slate-200 px-3.5 py-1.5 rounded-full shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Simple crypto invoicing for freelancers</span>
+            </div>
 
-        <div className="space-y-2 relative z-10 max-w-2xl">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              NEAR Testnet (tUSDC)
-            </span>
-            <span className="text-zinc-500 text-xs">•</span>
-            <span className="text-zinc-400 text-xs font-mono">{freelancerId}</span>
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-slate-900 tracking-tight leading-[1.05] text-balance">
+              Find your flow, <br className="hidden sm:inline" />
+              <span className="text-slate-900">onchain.</span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl font-normal">
+              Bill international clients in USD. They pay in USDC from their everyday wallet or exchange on Base. You receive 100% of your earnings with zero fee deductions.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Link
+                href="/app"
+                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-all shadow-md active:scale-[0.98]"
+              >
+                <span>Launch app</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <Link
+                href="/invoice/inv_1793908554081_f228b7"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-sm font-medium transition-all shadow-2xs active:scale-[0.98]"
+              >
+                <span>See sample invoice</span>
+                <ExternalLink className="w-4 h-4 text-slate-400" />
+              </Link>
+            </div>
+
+            {/* Quick feature checklist */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-6 text-xs text-slate-600 border-t border-slate-200/80">
+              <div className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Zero fees charged to you</span>
+              </div>
+              <div className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Direct wallet payout</span>
+              </div>
+              <div className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Export CSV for taxes</span>
+              </div>
+            </div>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Freelancer Invoicing & Settlement
-          </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed">
-            Bill clients in USD. They pay in any asset on Base, Arbitrum, Ethereum, or Solana via NEAR Intents. You receive tUSDC on NEAR with zero gas fees.
+
+          {/* Right Column: Floating Device Mockup with Orbiting Badges */}
+          <div className="lg:col-span-5 flex justify-center relative min-w-0">
+            <div className="relative w-full max-w-xs sm:max-w-sm">
+              
+              {/* Floating Orbit Badge 1 (Top Left): USDC Token */}
+              <div className="absolute -top-4 -left-2 sm:-left-6 z-20 animate-float bg-white border border-slate-200 rounded-2xl p-2.5 sm:p-3 shadow-lg flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center font-bold text-xs text-blue-600">
+                  $
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold text-slate-900 block leading-tight">USDC on Base</span>
+                  <span className="text-[10px] text-emerald-600 font-medium">Instant conversion</span>
+                </div>
+              </div>
+
+              {/* Floating Orbit Badge 2 (Top Right): Shield / Security */}
+              <div className="absolute -top-2 -right-2 sm:-right-4 z-20 animate-float-delayed bg-white border border-slate-200 rounded-2xl p-2 sm:p-2.5 shadow-lg flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                  <Shield className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-[11px] font-semibold text-slate-800">Verified receipt</span>
+              </div>
+
+              {/* Mobile Phone Mockup Body */}
+              <div className="relative rounded-[2.5rem] bg-slate-900 p-3 sm:p-3.5 shadow-2xl border-4 border-slate-800 mx-auto w-72 sm:w-80">
+                {/* Notch */}
+                <div className="absolute top-5 left-1/2 -translate-x-1/2 w-24 h-4 bg-slate-800 rounded-full z-30" />
+
+                {/* Inner Screen */}
+                <div className="rounded-[2rem] bg-white p-5 pt-8 space-y-4 text-slate-900 min-w-0 overflow-hidden">
+                  
+                  {/* Top Bar */}
+                  <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-b border-slate-100 pb-3">
+                    <span className="font-semibold text-slate-900">Settle Checkout</span>
+                    <span className="text-[10px] text-emerald-600 font-medium">● Rate locked</span>
+                  </div>
+
+                  {/* Payment Card */}
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-1">
+                    <span className="text-[11px] text-slate-500 uppercase tracking-wider block font-medium">Amount to pay</span>
+                    <div className="font-mono text-2xl font-bold text-slate-900">
+                      $3,500.00
+                    </div>
+                    <span className="text-[11px] text-slate-600 block">3,537.35 USDC &bull; Base network</span>
+                  </div>
+
+                  {/* Mini QR */}
+                  <div className="w-28 h-28 mx-auto bg-white border border-slate-200 rounded-xl p-2 flex items-center justify-center shadow-2xs">
+                    {qrData && (
+                      <svg className="w-full h-full text-slate-900" viewBox={`0 0 ${qrData.count} ${qrData.count}`} shapeRendering="crispEdges">
+                        {qrData.modules.map((row, r) =>
+                          row.map((isDark, c) => isDark ? (
+                            <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0F172A" />
+                          ) : null)
+                        )}
+                      </svg>
+                    )}
+                  </div>
+
+                  {/* Success Banner */}
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center space-y-0.5">
+                    <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Payment detected</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 block">Funds deposited to contractor</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Floating Orbit Badge 3 (Bottom Left): Zero Gas */}
+              <div className="absolute -bottom-3 -left-1 sm:-left-4 z-20 animate-float bg-white border border-slate-200 rounded-2xl p-2 sm:p-2.5 shadow-lg flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600 font-bold text-xs">
+                  0%
+                </div>
+                <span className="text-[11px] font-semibold text-slate-800">Zero processing fees</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================
+          2. VIBRANT LIME-GREEN SECTION (MATCHING REFERENCE IMAGE SECTION 3)
+          =================================================================== */}
+      <section className="rounded-[2.5rem] bg-gradient-to-br from-[#D9F99D] via-[#BEF264] to-[#A3E635] text-slate-950 p-8 sm:p-14 shadow-lg min-w-0 relative overflow-hidden">
+        
+        {/* Subtle decorative background waves */}
+        <div className="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:16px_16px]" />
+
+        <div className="relative z-10 max-w-3xl mx-auto text-center space-y-3 mb-10 sm:mb-14">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-800/80">
+            Frictionless client payments
+          </span>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950">
+            Accept payments right from your client&apos;s smart wallet
+          </h2>
+          <p className="text-base text-slate-800 max-w-xl mx-auto font-medium">
+            Your clients don&apos;t need to register an account, download new software, or bridge tokens manually.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 relative z-10">
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm transition shadow-lg shadow-emerald-500/10"
-          >
-            <Plus className="w-4 h-4 text-zinc-950 stroke-[2.5]" />
-            <span>New Invoice</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Total Settled */}
-        <div className="bg-[#11131A] p-5 rounded-xl border border-white/[0.07] shadow-sm space-y-2">
-          <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Total Settled</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-white tracking-tight">{totalSettled.toFixed(2)}</span>
-            <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wide">tUSDC</span>
-          </div>
-          <p className="text-xs text-zinc-500">Delivered directly to contractor on NEAR</p>
-        </div>
-
-        {/* Pending Invoices */}
-        <div className="bg-[#11131A] p-5 rounded-xl border border-white/[0.07] shadow-sm space-y-2">
-          <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Pending Invoices</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-white tracking-tight">{pendingCount}</span>
-            <span className="text-xs font-medium text-amber-400">Awaiting Client</span>
-          </div>
-          <p className="text-xs text-zinc-500">Cross-chain payment links active</p>
-        </div>
-
-        {/* Gas Fees Incurred */}
-        <div className="bg-[#11131A] p-5 rounded-xl border border-white/[0.07] shadow-sm space-y-2">
-          <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Contractor Gas Incurred</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-emerald-400 tracking-tight">0 NEAR</span>
-          </div>
-          <p className="text-xs text-zinc-500">100% sponsored via NEP-366 relayer</p>
-        </div>
-      </div>
-
-      {/* Ledger Table Container */}
-      <div className="bg-[#11131A] rounded-2xl border border-white/[0.08] shadow-md overflow-hidden">
-        {/* Table Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 bg-black/30 p-1 rounded-lg border border-white/[0.06] w-fit">
-            <button
-              onClick={() => setFilter("ALL")}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition ${
-                filter === "ALL" ? "bg-white/10 text-white shadow-sm" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              All ({invoices.length})
-            </button>
-            <button
-              onClick={() => setFilter("PAID")}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition ${
-                filter === "PAID" ? "bg-emerald-500/20 text-emerald-300 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              Paid ({invoices.filter((i) => i.status === "PAID").length})
-            </button>
-            <button
-              onClick={() => setFilter("PENDING")}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition ${
-                filter === "PENDING" ? "bg-amber-500/20 text-amber-300 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              Pending ({pendingCount})
-            </button>
-          </div>
-
-          {/* Search Box */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-zinc-500" />
-            <input
-              type="text"
-              placeholder="Search invoices..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white/[0.03] border border-white/10 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500/60"
-            />
-          </div>
-        </div>
-
-        {/* Invoices Table */}
-        {loading ? (
-          <div className="p-16 text-center text-sm text-zinc-500 flex flex-col items-center justify-center gap-2">
-            <RefreshCw className="w-5 h-5 animate-spin text-zinc-600" />
-            <span>Loading ledger records...</span>
-          </div>
-        ) : filteredInvoices.length === 0 ? (
-          <div className="p-16 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center mx-auto text-zinc-500">
-              <Clock className="w-5 h-5" />
+        {/* 2 Floating White Cards inside the Lime Container */}
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 max-w-4xl mx-auto">
+          
+          {/* Card 1: Rate Guarantee */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-md space-y-4 hover:-translate-y-1 transition-transform">
+            <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-900 font-bold text-sm">
+              <Zap className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-zinc-300 font-medium text-sm">No invoices found</p>
-              <p className="text-zinc-500 text-xs mt-1">
-                {searchQuery ? "Try a different search term" : "Create your first invoice to generate a payment link."}
+              <h3 className="text-xl font-bold text-slate-900">Guaranteed rate lock</h3>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                Clients see the exact USDC amount required with a guaranteed 10-minute rate lock. No unexpected price swings.
               </p>
             </div>
-            {!searchQuery && (
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold shadow-sm transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Create Invoice
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-zinc-300">
-              <thead className="bg-black/20 text-[11px] uppercase tracking-wider text-zinc-400 font-semibold border-b border-white/[0.06]">
-                <tr>
-                  <th className="px-5 py-3.5">Invoice #</th>
-                  <th className="px-5 py-3.5">Client & Service</th>
-                  <th className="px-5 py-3.5 whitespace-nowrap">Due Date</th>
-                  <th className="px-5 py-3.5 whitespace-nowrap">Amount</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 whitespace-nowrap">Verification</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.04]">
-                {filteredInvoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-white/[0.02] transition">
-                    <td className="px-5 py-4 font-mono text-xs font-medium text-white whitespace-nowrap">
-                      <a href={`/invoice/${inv.id}`} className="hover:text-emerald-400 transition">
-                        {inv.id}
-                      </a>
-                    </td>
-                    <td className="px-5 py-4">
-                      <p className="font-medium text-white text-sm">{inv.client_name}</p>
-                      <p className="text-xs text-zinc-400 truncate max-w-xs">{inv.description}</p>
-                    </td>
-                    <td className="px-5 py-4 text-xs text-zinc-400 whitespace-nowrap">
-                      {inv.due_date}
-                    </td>
-                    <td className="px-5 py-4 font-bold text-white text-sm whitespace-nowrap">
-                      {inv.amount_usd.toFixed(2)} tUSDC
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      {inv.status === "PAID" ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                          Paid
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                          <Clock className="w-3.5 h-3.5 text-amber-400" />
-                          Pending
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      {inv.status === "PAID" ? (
-                        <div className="flex flex-col gap-1 text-[11px] whitespace-nowrap">
-                          {inv.near_tx_hash && !inv.near_tx_hash.startsWith("sim_") ? (
-                            <>
-                              <span className="inline-flex items-center gap-1 text-emerald-400 font-medium whitespace-nowrap">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                REAL (NEAR Testnet)
-                              </span>
-                              <a
-                                href={`https://testnet.nearblocks.io/txns/${inv.near_tx_hash}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-zinc-500 hover:text-zinc-300 inline-flex items-center gap-1 font-mono text-[10px]"
-                              >
-                                <span>{inv.near_tx_hash.substring(0, 10)}...</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            </>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-amber-300 font-medium whitespace-nowrap">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                              SIMULATED (offline mode)
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-zinc-500 font-medium whitespace-nowrap">
-                          SIMULATED Deposit leg
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
-                      <button
-                        onClick={() => copyLink(inv.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-white/10 hover:bg-white/[0.06] text-zinc-300 transition"
-                        title="Copy payment link"
-                      >
-                        {copiedId === inv.id ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-400" />
-                            <span className="text-emerald-400">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3 h-3 text-zinc-400" />
-                            <span>Link</span>
-                          </>
-                        )}
-                      </button>
-                      <a
-                        href={`/invoice/${inv.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/20 transition"
-                      >
-                        <span>View</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* New Invoice Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#141721] rounded-2xl border border-white/10 max-w-lg w-full p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-              <div>
-                <h3 className="text-lg font-bold text-white tracking-tight">Create New Invoice</h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Generates an itemized bill with tamper-proof terms registered on NEAR.
-                </p>
-              </div>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="text-zinc-500 hover:text-white text-sm px-2 py-1"
-              >
-                ✕
-              </button>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-mono text-slate-700 flex justify-between items-center">
+              <span>Send 1,212.80 USDC</span>
+              <span className="text-emerald-700 font-semibold font-sans">09:48 remaining</span>
             </div>
+          </div>
 
-            <form onSubmit={handleCreate} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Your Name / Business Name (Payee)
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Alex Chen Design Studio"
-                  value={formData.freelancerName}
-                  onChange={(e) => setFormData({ ...formData, freelancerName: e.target.value })}
-                  className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Client / Company Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Acme Corporation"
-                  value={formData.clientName}
-                  onChange={(e) => setFormData({ ...formData, clientName: e.target.value })}
-                  className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Client Email (Optional)
-                </label>
-                <input
-                  type="email"
-                  placeholder="billing@acme.com"
-                  value={formData.clientEmail}
-                  onChange={(e) => setFormData({ ...formData, clientEmail: e.target.value })}
-                  className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Description
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Smart Contract Security Audit & Frontend Integration"
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    Amount (USD)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-zinc-400 font-bold">$</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="1.00"
-                      required
-                      value={formData.amountUsd}
-                      onChange={(e) => setFormData({ ...formData, amountUsd: e.target.value })}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl pl-7 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 font-bold"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                    Due Date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.dueDate}
-                    onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
-                    className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              {/* Collapsed One-Line Demo Signing Notice */}
-              <details className="group p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-zinc-300">
-                <summary className="flex items-center justify-between cursor-pointer text-xs font-semibold text-amber-400 select-none">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Demo mode signing notice (click to expand)</span>
-                  </span>
-                  <span className="text-[10px] text-zinc-400 group-open:rotate-180 transition">▼</span>
-                </summary>
-                <p className="text-[11px] text-zinc-400 leading-relaxed mt-2 pt-2 border-t border-amber-500/15">
-                  In this testnet demo, terms are signed using the server-assisted testnet key (<code className="text-zinc-300 font-mono">settle-freelancer.testnet</code>) and relayed gasless to <code className="text-zinc-300">settle-contract.testnet</code>. In production, terms are signed client-side via a browser-held function-call access key with zero server custody.
-                </p>
-              </details>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 text-zinc-400 hover:text-white transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-emerald-600/50 text-zinc-950 font-semibold text-sm transition shadow-md flex items-center gap-2"
-                >
-                  {creating && <RefreshCw className="w-4 h-4 animate-spin text-zinc-950" />}
-                  <span>{creating ? "Signing & Creating..." : "Generate Invoice Link"}</span>
-                </button>
-              </div>
-            </form>
+          {/* Card 2: Universal Scannable QR */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-md space-y-4 hover:-translate-y-1 transition-transform">
+            <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-900 font-bold text-sm">
+              <Globe className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-900">Universal wallet scanning</h3>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                Clients scan with Coinbase Wallet, MetaMask, Phantom, Rainbow, or any camera app to approve the payment in one tap.
+              </p>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-mono text-slate-700 truncate">
+              Deposit: 0x71C9482b...49b2
+            </div>
           </div>
         </div>
-      )}
+      </section>
+
+      {/* ===================================================================
+          3. DEEP ROYAL BLUE SECTION (MATCHING REFERENCE IMAGE SECTION 4)
+          =================================================================== */}
+      <section className="rounded-[2.5rem] bg-[#160D58] text-white p-8 sm:p-14 shadow-xl min-w-0 relative overflow-hidden">
+        
+        {/* Subtle ambient lighting inside dark container */}
+        <div className="absolute top-0 right-0 w-64 h-64 sm:w-96 sm:h-96 max-w-full bg-blue-500/10 rounded-full blur-3xl pointer-events-none overflow-hidden" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 sm:w-96 sm:h-96 max-w-full bg-indigo-500/10 rounded-full blur-3xl pointer-events-none overflow-hidden" />
+
+        <div className="relative z-10 max-w-2xl mx-auto text-center space-y-3 mb-10 sm:mb-14">
+          <span className="text-xs font-bold uppercase tracking-wider text-blue-200">
+            Speed & Simplicity
+          </span>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
+            Invoicing that won&apos;t slow your clients down
+          </h2>
+          <p className="text-base text-blue-100/80 max-w-xl mx-auto">
+            Traditional wire transfers take 3-5 days. Settle completes in seconds directly onchain.
+          </p>
+        </div>
+
+        {/* 4 Glowing Cards inside the Deep Blue Container */}
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          
+          <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-6 space-y-3 hover:bg-white/15 transition-all">
+            <span className="text-2xl font-bold text-blue-300">01</span>
+            <h3 className="text-base font-bold text-white">Zero client signup</h3>
+            <p className="text-xs text-blue-100/70 leading-relaxed">
+              Clients open the payment link in their browser and send funds without creating any account.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-6 space-y-3 hover:bg-white/15 transition-all">
+            <span className="text-2xl font-bold text-blue-300">02</span>
+            <h3 className="text-base font-bold text-white">100% zero gas fees</h3>
+            <p className="text-xs text-blue-100/70 leading-relaxed">
+              All transaction processing fees are covered on our end. You keep every single dollar you invoice.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-6 space-y-3 hover:bg-white/15 transition-all">
+            <span className="text-2xl font-bold text-blue-300">03</span>
+            <h3 className="text-base font-bold text-white">Direct wallet payout</h3>
+            <p className="text-xs text-blue-100/70 leading-relaxed">
+              Payments land in your personal NEAR wallet in native USDC with zero intermediary holding periods.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-6 space-y-3 hover:bg-white/15 transition-all">
+            <span className="text-2xl font-bold text-blue-300">04</span>
+            <h3 className="text-base font-bold text-white">Automated refunds</h3>
+            <p className="text-xs text-blue-100/70 leading-relaxed">
+              If a quote window expires or an unfulfilled transfer occurs, funds are returned directly to the client.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================
+          4. SECURITY & VERIFICATION SECTION (MATCHING REFERENCE IMAGE SECTION 5)
+          =================================================================== */}
+      <section className="rounded-[2.5rem] bg-white border border-slate-200 p-8 sm:p-14 shadow-sm min-w-0">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center min-w-0">
+          
+          <div className="lg:col-span-6 space-y-4 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-900 font-bold">
+              <Shield className="w-5 h-5 text-slate-800" />
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Protect your earnings with unrivaled onchain security
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              Every invoice and payment receipt is cryptographically confirmed and immutable. Never argue over whether an invoice was sent, received, or paid.
+            </p>
+
+            <div className="pt-2 space-y-2 text-xs text-slate-600 font-medium">
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span>Permanent public transaction receipts on NEAR blocks</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span>Auditable for international tax filing and bookkeeping</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Receipt Proof Card */}
+          <div className="lg:col-span-6 min-w-0">
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4 font-mono text-xs shadow-2xs">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200 font-sans">
+                <span className="font-bold text-slate-900 text-sm">Payment Confirmation</span>
+                <span className="text-emerald-700 text-xs font-semibold">● Confirmed</span>
+              </div>
+
+              <div className="space-y-2 text-slate-700">
+                <div className="flex justify-between">
+                  <span className="text-slate-400 font-sans">Invoice ID:</span>
+                  <span className="font-semibold text-slate-900">INV-0042</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400 font-sans">Amount paid:</span>
+                  <span className="font-semibold text-slate-900">$3,500.00 USDC</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400 font-sans">Payer Network:</span>
+                  <span className="text-slate-900">Base</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400 font-sans">Settlement speed:</span>
+                  <span className="text-emerald-700 font-semibold font-sans">12 seconds</span>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
+                <span className="text-slate-400 truncate text-[11px]">Tx: 9k2pXy41faZ8tM19...</span>
+                <button
+                  onClick={handleCopyTx}
+                  className="font-sans text-xs px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-800 hover:bg-slate-100 transition-colors"
+                >
+                  {copiedTx ? "Copied" : "Copy receipt"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================
+          5. COMPARISON / VALUE PROPOSITION SECTION
+          =================================================================== */}
+      <section className="rounded-[2.5rem] bg-gradient-to-br from-[#D9F99D] via-[#BEF264] to-[#A3E635] text-slate-950 p-8 sm:p-14 shadow-lg min-w-0">
+        <div className="max-w-2xl mx-auto text-center space-y-3 mb-10">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-800/80">
+            Keep your money
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-950">
+            Stop losing 3.5% to traditional payment processors
+          </h2>
+          <p className="text-base text-slate-800 font-medium">
+            On a $5,000 project, legacy processors take over $175 in fees. With Settle, you keep the full $5,000.
+          </p>
+        </div>
+
+        {/* 2-Side Comparison Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+          {/* Legacy Processors */}
+          <div className="bg-white/80 rounded-2xl p-6 space-y-3 text-slate-700 border border-slate-900/10">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">Traditional Invoicing</span>
+            <div className="text-2xl font-bold text-slate-900">$5,000 invoice</div>
+            <div className="text-xs space-y-1 text-slate-500 pt-2 border-t border-slate-200">
+              <div className="flex justify-between">
+                <span>Processor fee (3.5%):</span>
+                <span className="text-rose-600 font-semibold">-$175.00</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Transfer delay:</span>
+                <span>3-5 business days</span>
+              </div>
+            </div>
+            <div className="pt-2 font-bold text-sm text-slate-800">
+              You receive: $4,825.00
+            </div>
+          </div>
+
+          {/* Settle */}
+          <div className="bg-slate-950 text-white rounded-2xl p-6 space-y-3 shadow-md">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 block">With Settle</span>
+            <div className="text-2xl font-bold text-white">$5,000 invoice</div>
+            <div className="text-xs space-y-1 text-slate-300 pt-2 border-t border-slate-800">
+              <div className="flex justify-between">
+                <span>Processing fee:</span>
+                <span className="text-emerald-400 font-semibold">$0.00 (Zero)</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Settlement speed:</span>
+                <span className="text-emerald-400 font-semibold">Instant (Seconds)</span>
+              </div>
+            </div>
+            <div className="pt-2 font-bold text-sm text-emerald-400">
+              You receive: $5,000.00 USDC
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================
+          6. FINAL BOTTOM CALL TO ACTION (MATCHING REFERENCE IMAGE SECTION 7)
+          =================================================================== */}
+      <section className="rounded-[2.5rem] bg-[#160D58] text-white p-8 sm:p-14 shadow-xl text-center space-y-6 min-w-0 relative overflow-hidden">
+        <div className="max-w-xl mx-auto space-y-3">
+          <span className="text-xs font-bold uppercase tracking-wider text-blue-200">
+            Start getting paid
+          </span>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
+            Discover your next move, onchain
+          </h2>
+          <p className="text-sm sm:text-base text-blue-100/80">
+            Generate your first invoice in under two minutes. No monthly subscriptions, no complex setup.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Link
+            href="/app"
+            className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-[#D9F99D] hover:bg-[#BEF264] text-slate-950 text-sm font-bold transition-all shadow-lg active:scale-[0.98]"
+          >
+            <span>Create your first invoice</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+
+          <Link
+            href="/invoice/inv_1793908554081_f228b7"
+            className="inline-flex items-center gap-2 px-6 py-4 rounded-2xl border border-white/20 bg-white/10 hover:bg-white/15 text-white text-sm font-medium transition-all active:scale-[0.98]"
+          >
+            <span>See live client checkout</span>
+            <ArrowUpRight className="w-4 h-4 text-white/70" />
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

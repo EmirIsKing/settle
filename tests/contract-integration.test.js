@@ -16,6 +16,12 @@ describe("Contract Integration Tests: Settle Contract Logic", () => {
       if (caller !== freelancerId) {
         throw new Error("Unauthorized: Invoice terms must be recorded by the freelancer");
       }
+      if (!id || id.length === 0 || id.length > 64) {
+        throw new Error("Invoice ID length must be between 1 and 64 characters");
+      }
+      if (!description || description.length === 0 || description.length > 256) {
+        throw new Error("Description length must be between 1 and 256 characters");
+      }
       if (this.invoices.has(id)) {
         throw new Error("Invoice with this ID already exists");
       }
@@ -142,6 +148,36 @@ describe("Contract Integration Tests: Settle Contract Logic", () => {
           payerChain: "Base",
         }),
       /Receipt hash has already been used by another invoice/
+    );
+  });
+
+  test("size cap checks: rejects id > 64 chars and description > 256 chars", () => {
+    const contract = new SettleContractHarness("oracle.testnet");
+    const longId = "a".repeat(65);
+    const longDesc = "d".repeat(257);
+
+    assert.throws(
+      () =>
+        contract.recordInvoice({
+          caller: "alice.testnet",
+          id: longId,
+          freelancerId: "alice.testnet",
+          amountUsdCents: 5000,
+          description: "Valid description",
+        }),
+      /Invoice ID length must be between 1 and 64 characters/
+    );
+
+    assert.throws(
+      () =>
+        contract.recordInvoice({
+          caller: "alice.testnet",
+          id: "inv_valid",
+          freelancerId: "alice.testnet",
+          amountUsdCents: 5000,
+          description: longDesc,
+        }),
+      /Description length must be between 1 and 256 characters/
     );
   });
 });

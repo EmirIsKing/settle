@@ -6,7 +6,10 @@ target
 **/target
 .env
 .env.local
+.env.production
+.env*.local
 *.db
 *.sqlite
+/*.png
 .DS_Store
 

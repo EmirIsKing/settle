@@ -172,6 +172,21 @@ class JsDatabase {
         }
 
         if (/^UPDATE invoices SET status/i.test(normalized)) {
+          // Check if this is a short update query:
+          // UPDATE invoices SET status = ?, settled_at = ?, updated_at = ? WHERE id = ?
+          const shortMatch = normalized.match(/^UPDATE invoices SET status\s*=\s*\?,\s*settled_at\s*=\s*\?,\s*updated_at\s*=\s*\?\s*WHERE\s*id\s*=\s*\?/i);
+          if (shortMatch) {
+            const [newStatus, settledAt, now, invoiceId] = args;
+            const inv = db.tables.invoices.get(invoiceId);
+            if (inv) {
+              inv.status = newStatus;
+              inv.settled_at = settledAt ? Number(settledAt) : null;
+              inv.updated_at = Number(now);
+              db.save();
+            }
+            return { changes: inv ? 1 : 0 };
+          }
+
           // Check if this is a manual test query with near_tx_hash embedded:
           // UPDATE invoices SET status = 'PAID', near_tx_hash = '...', settled_at = ? WHERE id = ?
           const embeddedTxMatch = normalized.match(/near_tx_hash\s*=\s*'([^']+)'/i);

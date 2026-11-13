@@ -51,6 +51,14 @@ impl SettleContract {
             "Unauthorized: Invoice terms must be recorded by the freelancer"
         );
         require!(
+            !id.is_empty() && id.len() <= 64,
+            "Invoice ID length must be between 1 and 64 characters"
+        );
+        require!(
+            !description.is_empty() && description.len() <= 256,
+            "Description length must be between 1 and 256 characters"
+        );
+        require!(
             !self.invoices.contains_key(&id),
             "Invoice with this ID already exists"
         );
@@ -88,6 +96,14 @@ impl SettleContract {
         require!(
             caller == self.oracle_id,
             "Unauthorized: Only the designated settlement oracle can attest settlement"
+        );
+        require!(
+            !id.is_empty() && id.len() <= 64,
+            "Invoice ID length must be between 1 and 64 characters"
+        );
+        require!(
+            !near_receipt_hash.is_empty() && near_receipt_hash.len() <= 128,
+            "Receipt hash length must be between 1 and 128 characters"
         );
 
         let mut invoice = self
@@ -282,5 +298,33 @@ mod tests {
 
         let settled = contract.get_invoice("inv_1".to_string()).unwrap();
         assert!(settled.is_paid);
+    }
+
+    #[test]
+    #[should_panic(expected = "Invoice ID length must be between 1 and 64 characters")]
+    fn test_record_invoice_id_too_long() {
+        let oracle: AccountId = "oracle.testnet".parse().unwrap();
+        let freelancer: AccountId = "freelancer.testnet".parse().unwrap();
+
+        let mut context = get_context(freelancer.clone());
+        testing_env!(context.build());
+
+        let mut contract = SettleContract::new(oracle);
+        let id_long = "a".repeat(65);
+        contract.record_invoice(id_long, freelancer, 5000, "Valid description".to_string());
+    }
+
+    #[test]
+    #[should_panic(expected = "Description length must be between 1 and 256 characters")]
+    fn test_record_invoice_description_too_long() {
+        let oracle: AccountId = "oracle.testnet".parse().unwrap();
+        let freelancer: AccountId = "freelancer.testnet".parse().unwrap();
+
+        let mut context = get_context(freelancer.clone());
+        testing_env!(context.build());
+
+        let mut contract = SettleContract::new(oracle);
+        let desc_long = "d".repeat(257);
+        contract.record_invoice("inv_1".to_string(), freelancer, 5000, desc_long);
     }
 }
